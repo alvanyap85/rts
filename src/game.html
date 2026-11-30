@@ -260,10 +260,15 @@ const UNIT_LIST = ['rifle', 'rocket', 'tank', 'harv', 'mcv'];
 const HARV_CAP = 800;
 const DIFF = [
   // wave: units in the first attack (+waveGrow each time, up to waveMax); keep: extra units the AI holds at home before it stops training
-  { name: '简单', firstAttack: 360, wave: 4, waveGrow: 1, waveMax: 8,  gap: 150, keep: 4,  prod: 0.6,  startCredits: 5000, expand: false },
-  { name: '普通', firstAttack: 270, wave: 6, waveGrow: 2, waveMax: 14, gap: 110, keep: 8,  prod: 0.85, startCredits: 5000, expand: true },
-  { name: '困难', firstAttack: 180, wave: 8, waveGrow: 2, waveMax: 20, gap: 80,  keep: 12, prod: 1.1,  startCredits: 6000, expand: true },
+  // turrets: most sentry guns it builds; repair: it repairs buildings while it has more than this much money (0 = never)
+  { name: '简单', firstAttack: 360, wave: 4, waveGrow: 1, waveMax: 8,  gap: 150, keep: 2,  prod: 0.55, startCredits: 5000, expand: false, turrets: 2, repair: 0 },
+  { name: '普通', firstAttack: 270, wave: 6, waveGrow: 2, waveMax: 12, gap: 110, keep: 4,  prod: 0.75, startCredits: 5000, expand: false, turrets: 3, repair: 2000 },
+  { name: '困难', firstAttack: 180, wave: 8, waveGrow: 2, waveMax: 18, gap: 85,  keep: 4,  prod: 0.88, startCredits: 6000, expand: true,  turrets: 4, repair: 1500 },
 ];
+// a stand-in for a reasonable human player in tests: builds like the AI, attacks every 75 s with everything it has
+const PLAYER_PROXY = { firstAttack: 330, wave: 8, waveGrow: 3, waveMax: 99, gap: 75, keep: 99, prod: 1, expand: true, turrets: 4, repair: 800, all: true };
+// a slower, more casual player: builds 35% slower (idle time), fewer turrets, attacks less often
+const CASUAL_PROXY = { firstAttack: 420, wave: 8, waveGrow: 3, waveMax: 99, gap: 100, keep: 99, prod: 0.65, expand: false, turrets: 2, repair: 800, all: true };
 
 // ============================================================ helpers
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -622,7 +627,8 @@ function canBuild(tm, type) {
   if (d.from && !tm.cnt[d.from]) return false;
   return (d.req || []).every(r => tm.cnt[r] > 0);
 }
-function prodRate(tm) { return (tm.low ? 0.5 : 1) * (tm.ai ? DIFF[difficulty].prod : 1); }
+const aiCfg = tm => tm.ai_.cfg || DIFF[difficulty];
+function prodRate(tm) { return (tm.low ? 0.5 : 1) * (tm.ai ? aiCfg(tm).prod : 1); }
 function advance(tm, item, def, dt) {
   const rate = prodRate(tm) / def.time;
   const want = Math.min(1 - item.prog, rate * dt);
@@ -1378,6 +1384,7 @@ function checkEnd() {
 // ============================================================ AI
 const AI_ORDER = ['power', 'refinery', 'barracks', 'power', 'factory', 'turret', 'refinery', 'power', 'turret', 'power', 'turret', 'turret'];
 function runAI(tm) {
+  const cfg = aiCfg(tm);
   const s = tm.ai_, myB = G.ents.filter(e => e.team === tm.i && e.kind === 'b'), myU = G.ents.filter(e => e.team === tm.i && e.kind === 'u');
   const hq = myB.find(e => e.type === 'hq');
   const foe = G.teams[1 - tm.i];
@@ -1391,22 +1398,23 @@ function runAI(tm) {
     const netAfter = t => tm.powerP - tm.powerU + (BDEF[t].power || 0);
     if (s.step < AI_ORDER.length) {
       want = AI_ORDER[s.step];
-      if (!canBuild(tm, want)) want = null;
+      if (want === 'turret' && (tm.cnt.turret || 0) >= cfg.turrets) { s.step++; want = null; }
+      else if (!canBuild(tm, want)) want = null;
     } else {
       if (tm.powerP - tm.powerU < 30) want = 'power';
-      else if ((tm.cnt.turret || 0) < 6 && tm.credits > 1500) want = 'turret';
+      else if ((tm.cnt.turret || 0) < cfg.turrets && tm.credits > 1500) want = 'turret';
       else if ((tm.cnt.refinery || 0) < 3 && tm.credits > 2500) want = 'refinery';
-      else if (DIFF[difficulty].expand && (tm.cnt.factory || 0) < 2 && tm.credits > 3000) want = 'factory';
-      else if (DIFF[difficulty].expand && (tm.cnt.barracks || 0) < 2 && tm.credits > 2000) want = 'barracks';
+      else if (cfg.expand && (tm.cnt.factory || 0) < 2 && tm.credits > 3000) want = 'factory';
+      else if (cfg.expand && (tm.cnt.barracks || 0) < 2 && tm.credits > 2000) want = 'barracks';
     }
     if (want && want !== 'power' && netAfter(want) < 0) want = 'power';
     if (want && startBuilding(tm, want) && s.step < AI_ORDER.length && want === AI_ORDER[s.step]) s.step++;
   }
-  if (tm.credits > 800) for (const b of myB) if (!b.repairing && b.hp < b.maxhp * 0.7) setRepair(b, true);
+  if (cfg.repair && tm.credits > cfg.repair) for (const b of myB) if (!b.repairing && b.hp < b.maxhp * 0.7) setRepair(b, true);
   // --- units
   const harvs = myU.filter(u => u.type === 'harv').length, refs = tm.cnt.refinery || 0;
   const homeArmy = myU.filter(u => UDEF[u.type].weapon && !s.waveIds.has(u.id)).length;
-  const hoard = homeArmy >= s.wave + DIFF[difficulty].keep;
+  const hoard = homeArmy >= s.wave + cfg.keep;
   if (tm.cnt.factory) {
     // no harvesters left: drop the vehicle queue so a new one comes first
     if (refs > 0 && harvs === 0 && tm.q.veh[0] !== 'harv') { while (tm.q.veh.length) cancelUnit(tm, tm.q.veh[tm.q.veh.length - 1]); queueUnit(tm, 'harv'); }
@@ -1437,10 +1445,10 @@ function runAI(tm) {
   // attack when the wave is big enough, or with whatever is at home if it has waited too long
   if (G.t > s.nextAttack && (home.length >= s.wave || (G.t > s.nextAttack + 100 && home.length >= 3))) {
     // send the wave's size (tanks first), keep the rest at home
-    const pick = [...home].sort((a, b) => (UDEF[b.type].cat === 'veh') - (UDEF[a.type].cat === 'veh')).slice(0, s.wave);
+    const pick = cfg.all ? home : [...home].sort((a, b) => (UDEF[b.type].cat === 'veh') - (UDEF[a.type].cat === 'veh')).slice(0, s.wave);
     for (const u of pick) s.waveIds.add(u.id);
-    s.wave = Math.min(s.wave + DIFF[difficulty].waveGrow, DIFF[difficulty].waveMax);
-    s.nextAttack = G.t + DIFF[difficulty].gap;
+    s.wave = Math.min(s.wave + cfg.waveGrow, cfg.waveMax);
+    s.nextAttack = G.t + cfg.gap;
     if (!G.teams[1 - tm.i].ai) { say('雷达发现敌军出动', true); sfx('alert'); }
   }
   if (s.waveIds.size) {
@@ -2773,6 +2781,7 @@ window.__move = (u, x, y) => orderMove([u], x, y, 'move');
 window.__attack = (u, t) => orderAttack([u], t);
 window.__deploy = u => deploy(u);
 window.__kill = e => kill(e, null);
+window.__proxy = casual => { G.teams[0].ai_.cfg = casual ? CASUAL_PROXY : PLAYER_PROXY; };
 window.__addBuilding = (team, type, tx, ty) => { const b = addBuilding(team, type, tx, ty); b.bu = 1; recount(); return b; };
 window.__sprTime = () => { SPR.clear(); const out = {}; for (const n of ['hq','power','refinery','barracks','factory','turretBase']) { const t = performance.now(); bldSpr(n, 0); out[n] = +(performance.now() - t).toFixed(1); } for (const n of ['tank','turret','harv','mcv','gun']) { const t = performance.now(); for (let d = 0; d < 32; d++) unitSpr(n, 0, d / 32 * Math.PI * 2); out[n + 'x32'] = +(performance.now() - t).toFixed(1); } return out; };
 window.__w2s = (x, y) => { const r = cv.getBoundingClientRect(); const [ix, iy] = P(x, y, 6); return { x: r.left + (ix - cam.x) * cam.z, y: r.top + (iy - cam.y) * cam.z }; };

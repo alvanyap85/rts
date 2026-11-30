@@ -74,6 +74,12 @@ node test/fx.cjs
 Saves screenshots of a tank and a war factory blowing up, at a few moments (`test/fx-*.png`).
 
 ```bash
+node test/winrate.cjs 1,2,3,4,5,6 0,1,2 casual
+```
+
+A stand-in player against the AI on each difficulty, one game per map seed; it prints win, lose or draw (still going after 25 minutes) and when. Without `casual` the stand-in plays with a perfect build order. Use it after changing `DIFF`.
+
+```bash
 node test/waves.cjs
 ```
 
@@ -110,13 +116,17 @@ Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoev
 - **Production:** the cost is paid as progress is made, and progress stalls when money runs out. One building at a time; infantry and vehicles each have a queue of up to 9. Each extra barracks or war factory makes its queue 60% faster. Long-press an icon to cancel and get the money back.
 - **Ore:** mined-out tiles slowly grow back, so the economy never runs dry.
 - **Pathing:** flow fields (Dijkstra from the target, cached), plus straight-line moves when the way is clear, plus unit separation.
-- **AI:** fixed opening build order, then power, turrets, refineries and (normal and hard) a second barracks and war factory once it has money. It keeps its harvesters topped up and defends its base. It attacks in waves: each wave sends exactly the wave size (tanks first) and the rest stay home. Once its home army is `keep` units past the next wave's size, it stops training combat units. If it waits 100 s past an attack time without reaching the wave size, it attacks with what it has (at least 3 units). When a wave sets off, you get a radar warning.
+- **AI:** fixed opening build order, then power, turrets (up to the difficulty's limit), refineries and (hard only) a second barracks and war factory once it has money. It keeps its harvesters topped up and defends its base. It attacks in waves: each wave sends exactly the wave size (tanks first) and the rest stay home. Once its home army is `keep` units past the next wave's size, it stops training combat units. If it waits 100 s past an attack time without reaching the wave size, it attacks with what it has (at least 3 units). When a wave sets off, you get a radar warning.
 
-  | | First attack | Waves | Gap | AI production |
-  |---|---|---|---|---|
-  | 简单 easy | 6:00, 4 units | +1 each, up to 8 | 150 s | 60% |
-  | 普通 normal | 4:30, 6 units | +2 each, up to 14 | 110 s | 85% |
-  | 困难 hard | 3:00, 8 units | +2 each, up to 20 | 80 s | 110% |
+  | | First attack | Waves | Gap | Kept at home | Sentry guns | Repairs above | AI production |
+  |---|---|---|---|---|---|---|---|
+  | 简单 easy | 6:00, 4 units | +1 each, up to 8 | 150 s | 2 | 2 | never | 55% |
+  | 普通 normal | 4:30, 6 units | +2 each, up to 12 | 110 s | 4 | 3 | $2000 | 75% |
+  | 困难 hard | 3:00, 8 units | +2 each, up to 18 | 85 s | 4 | 4 | $1500 | 88% |
+
+  Tuned with `test/winrate.cjs`, against two stand-in players:
+  - `CASUAL_PROXY` builds 35% slower, has 2 sentry guns and attacks every 100 s with everything. It beats easy and normal every time (in about 7 minutes) and loses to hard.
+  - `PLAYER_PROXY` has perfect build order and attacks every 75 s. It beats hard about two times in three.
 - **Base defence help:** when one of your buildings or harvesters is shot, your idle armed units within 10 tiles go after the attacker (and come back if they chase too far).
 - **Explosions:**
   - Fireballs come from a procedural sprite sheet (`explosionSheet`: 2 variants × 22 frames of blobs that swell, rise and cool from white to orange to soot). Each fireball also gets a ground glow, sparks, smoke and, for small hits, a puff of dirt.
