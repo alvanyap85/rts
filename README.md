@@ -131,7 +131,7 @@ Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoev
   - Camera: a quick one-finger drag pans, and a fling keeps the camera gliding; two fingers zoom; tapping the minimap jumps the camera.
   - The action bar at the bottom changes with the selection: 展开 (MCV), 停止 (units), 维修 / 出售 (your building), 收起 (construction yard), 取消选择. 全军 selects every combat unit.
   - Select a barracks or factory and tap the ground to set its rally point.
-- **Layout:** on short landscape screens (under 520 px tall, i.e. phones) the sidebar shrinks to one narrow column, like the classic sidebar: money, time and power on top, the 建筑 / 部队 tabs, one column of build icons that scrolls, and a 雷达 button that shows the minimap over the map. Buttons are 44 px tall and the camera starts closer. Tablets and foldables keep the full sidebar with the minimap in it.
+- **Layout:** on short landscape screens (under 520 px tall, i.e. phones) the sidebar shrinks to one narrow column, like the classic sidebar: money, time and power on top, the 建筑 / 部队 tabs, a small minimap (tap or drag it to move the camera), then one column of build icons that scrolls. Nothing covers the map. Buttons are 44 px tall and the camera starts closer. Tablets and foldables keep the full sidebar with the minimap in it.
 - **Controls (mouse):** left-drag to box-select; right- or middle-drag to pan; the wheel zooms; right-click clears the selection or cancels placing.
 
 ## Still to do

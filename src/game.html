@@ -54,8 +54,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .pwr.low span { color: var(--bad); }
 #mini { width: 100%; aspect-ratio: 2 / 1; display: block; background: #000; border: 1px solid var(--line); image-rendering: pixelated; touch-action: none; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-/* phone layout (landscape, short screens): the sidebar shrinks to one narrow column of build icons */
-#radarBtn { display: none; }
+/* phone layout (landscape, short screens): the sidebar shrinks to one narrow column: minimap on top, then build icons */
 body.compact #side { width: calc(98px + env(safe-area-inset-right, 0px)); padding: 4px max(4px, env(safe-area-inset-right, 0px)) 4px 4px; gap: 4px; }
 body.compact .cred { flex-direction: column; align-items: center; gap: 0; }
 body.compact #cred { font-size: 15px; }
@@ -65,13 +64,7 @@ body.compact .tabs button { height: 32px; font-size: 12px; letter-spacing: .02em
 body.compact #grid { grid-template-columns: 1fr; grid-auto-rows: 64px; gap: 4px; }
 body.compact .bb { aspect-ratio: auto; height: 64px; }
 body.compact .bb .nm { font-size: 11px; }
-body.compact #radarBtn {
-  display: block; flex: none; height: 38px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); color: var(--muted);
-  font-size: 12px; font-weight: 600; letter-spacing: .08em;
-}
-body.compact #radarBtn[aria-pressed="true"] { color: var(--amber); border-color: #5b4a2a; background: var(--panel2); }
-body.compact #mini { position: absolute; top: 8px; right: 8px; width: min(240px, 36vw); z-index: 4; display: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
-body.compact.radar-open #mini { display: block; }
+body.compact #mini { flex: none; }
 body.compact .fb { height: 44px; min-width: 58px; }
 body.compact #menuBtn { min-width: 44px; }
 body.compact #selInfo { bottom: 60px; }
@@ -181,7 +174,6 @@ body.compact #selInfo { bottom: 60px; }
       <button id="tabU" role="tab" aria-selected="false">部队</button>
     </div>
     <div id="grid"></div>
-    <button id="radarBtn" aria-pressed="false">雷达</button>
   </aside>
 </div>
 
@@ -2704,18 +2696,14 @@ function showEnd() {
   endEl.hidden = false;
 }
 
-const mini0 = mini.parentNode, miniNext = mini.nextSibling;
 function applyLayout() {
   const c = innerHeight < 520 && innerWidth > innerHeight;
   if (c !== compact) {
     compact = c;
     document.body.classList.toggle('compact', c);
-    if (c) mapEl.append(mini); else { mini0.insertBefore(mini, miniNext); document.body.classList.remove('radar-open'); }
   }
   if (G) resize();
 }
-const radarBtn = document.getElementById('radarBtn');
-radarBtn.addEventListener('click', () => { const on = !document.body.classList.contains('radar-open'); document.body.classList.toggle('radar-open', on); radarBtn.setAttribute('aria-pressed', String(on)); });
 addEventListener('resize', applyLayout);
 applyLayout();
 let lastT = performance.now(), acc = 0, uiT = 0;
