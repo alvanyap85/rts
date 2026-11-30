@@ -54,40 +54,27 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .pwr.low span { color: var(--bad); }
 #mini { width: 100%; aspect-ratio: 2 / 1; display: block; background: #000; border: 1px solid var(--line); image-rendering: pixelated; touch-action: none; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-/* phone layout (landscape, short screens): a narrow rail on the right; the build panel slides over the map */
-#rail { display: none; }
-body.compact #side {
-  position: absolute; top: 0; bottom: 0; right: calc(66px + env(safe-area-inset-right, 0px)); z-index: 4; width: 224px; padding-right: 6px;
-  transform: translateX(calc(100% + 70px + env(safe-area-inset-right, 0px))); transition: transform .18s ease-out; box-shadow: -10px 0 28px rgba(0,0,0,.55);
+/* phone layout (landscape, short screens): the sidebar shrinks to one narrow column of build icons */
+#radarBtn { display: none; }
+body.compact #side { width: calc(98px + env(safe-area-inset-right, 0px)); padding: 4px max(4px, env(safe-area-inset-right, 0px)) 4px 4px; gap: 4px; }
+body.compact .cred { flex-direction: column; align-items: center; gap: 0; }
+body.compact #cred { font-size: 15px; }
+body.compact #clock { font-size: 10px; }
+body.compact .pwr span { display: none; }
+body.compact .tabs button { height: 32px; font-size: 12px; letter-spacing: .02em; }
+body.compact #grid { grid-template-columns: 1fr; grid-auto-rows: 64px; gap: 4px; }
+body.compact .bb { aspect-ratio: auto; height: 64px; }
+body.compact .bb .nm { font-size: 11px; }
+body.compact #radarBtn {
+  display: block; flex: none; height: 38px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); color: var(--muted);
+  font-size: 12px; font-weight: 600; letter-spacing: .08em;
 }
-body.compact.panel-open #side { transform: none; }
-body.compact #side .cred, body.compact #side .pwr { display: none; }
-body.compact #rail {
-  display: flex; flex-direction: column; align-items: stretch; gap: 6px; position: absolute; top: 0; right: 0; bottom: 0; z-index: 5;
-  width: calc(66px + env(safe-area-inset-right, 0px)); padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px 6px;
-  background: linear-gradient(180deg, rgba(26,35,42,.94), rgba(16,22,27,.94)); border-left: 1px solid var(--line);
-}
-#rCred { font-size: 14px; font-weight: 700; color: var(--amber); text-align: center; font-variant-numeric: tabular-nums; }
-#rClock { margin-top: auto; font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
-.rpwr { position: relative; height: 5px; background: #05080a; border: 1px solid var(--line); }
-.rpwr i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); }
-.rpwr.low i { background: var(--bad); }
-.rb {
-  position: relative; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--fg);
-  font-size: 12px; font-weight: 600; letter-spacing: .08em; min-height: 44px; overflow: hidden; touch-action: manipulation;
-}
-#rBuild { height: 62px; background: conic-gradient(rgba(255,180,58,.35) calc(var(--p, 0) * 1turn), var(--panel) 0); }
-#rBuild canvas { position: absolute; inset: 3px 3px 16px; width: calc(100% - 6px); height: calc(100% - 19px); }
-#rBuild span { position: absolute; left: 0; right: 0; bottom: 2px; }
-#rBuild.ready { border-color: var(--amber); color: var(--amber); animation: blink 0.9s steps(2) infinite; }
-.rb[aria-pressed="true"], .rb[aria-expanded="true"] { border-color: var(--amber); color: var(--amber); }
-body.compact #mini { position: absolute; top: 8px; right: calc(74px + env(safe-area-inset-right, 0px)); width: min(240px, 34vw); z-index: 4; display: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+body.compact #radarBtn[aria-pressed="true"] { color: var(--amber); border-color: #5b4a2a; background: var(--panel2); }
+body.compact #mini { position: absolute; top: 8px; right: 8px; width: min(240px, 36vw); z-index: 4; display: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 body.compact.radar-open #mini { display: block; }
-body.compact.panel-open #mini { display: none; }
 body.compact .fb { height: 44px; min-width: 58px; }
 body.compact #menuBtn { min-width: 44px; }
-body.compact #selInfo { right: calc(74px + env(safe-area-inset-right, 0px)); bottom: 60px; }
-body.compact #actBar, body.compact #placeBar { left: calc(50% - 33px); }
+body.compact #selInfo { bottom: 60px; }
 .tabs button {
   height: 26px; border: 1px solid var(--line); background: var(--panel); color: var(--muted);
   font-size: 12px; font-weight: 600; letter-spacing: .08em; border-radius: 2px; position: relative;
@@ -185,13 +172,6 @@ body.compact #actBar, body.compact #placeBar { left: calc(50% - 33px); }
     </div>
     <div id="selInfo" hidden></div>
   </div>
-  <div id="rail">
-    <div id="rCred">$0</div>
-    <div class="rpwr" id="rPwr"><i></i></div>
-    <button id="rBuild" class="rb" aria-expanded="false"><canvas width="96" height="72"></canvas><span>建造</span></button>
-    <button id="rRadar" class="rb" aria-pressed="false"><span>雷达</span></button>
-    <div id="rClock">00:00</div>
-  </div>
   <aside id="side">
     <div class="cred"><div id="cred">$0</div><div id="clock">00:00</div></div>
     <div class="pwr" id="pwr"><span>电力</span><div class="bar"><i></i><b></b></div><span id="pwrTxt">0</span></div>
@@ -201,12 +181,13 @@ body.compact #actBar, body.compact #placeBar { left: calc(50% - 33px); }
       <button id="tabU" role="tab" aria-selected="false">部队</button>
     </div>
     <div id="grid"></div>
+    <button id="radarBtn" aria-pressed="false">雷达</button>
   </aside>
 </div>
 
 <div class="scr" id="title">
   <h1>冷锋<small>COLD FRONT</small></h1>
-  <p>采矿、建基地、爆兵，推平对面的基地。一局大约十分钟。</p>
+  <p>采矿、建基地、爆兵，推平对面的基地。第一次玩建议选「简单」。</p>
   <div class="seg" id="diff">
     <button data-d="0" aria-pressed="false">简单</button>
     <button data-d="1" aria-pressed="true">普通</button>
@@ -286,9 +267,10 @@ const BUILD_LIST = ['power', 'refinery', 'barracks', 'factory', 'turret'];
 const UNIT_LIST = ['rifle', 'rocket', 'tank', 'harv', 'mcv'];
 const HARV_CAP = 800;
 const DIFF = [
-  { name: '简单', firstAttack: 300, wave: 4, waveGrow: 1, waveMax: 10, gap: 110, prod: 0.75, startCredits: 5000 },
-  { name: '普通', firstAttack: 210, wave: 6, waveGrow: 2, waveMax: 16, gap: 80,  prod: 1,    startCredits: 5000 },
-  { name: '困难', firstAttack: 150, wave: 7, waveGrow: 3, waveMax: 24, gap: 60,  prod: 1.3,  startCredits: 7000 },
+  // wave: units in the first attack (+waveGrow each time, up to waveMax); keep: extra units the AI holds at home before it stops training
+  { name: '简单', firstAttack: 360, wave: 4, waveGrow: 1, waveMax: 8,  gap: 150, keep: 4,  prod: 0.6,  startCredits: 5000, expand: false },
+  { name: '普通', firstAttack: 270, wave: 6, waveGrow: 2, waveMax: 14, gap: 110, keep: 8,  prod: 0.85, startCredits: 5000, expand: true },
+  { name: '困难', firstAttack: 180, wave: 8, waveGrow: 2, waveMax: 20, gap: 80,  keep: 12, prod: 1.1,  startCredits: 6000, expand: true },
 ];
 
 // ============================================================ helpers
@@ -514,7 +496,7 @@ function newGame(seed) {
   seed = seed ?? (Math.random() * 1e9 | 0);
   rnd = mulberry(seed);
   fieldCache.clear(); fieldVer++;
-  G = { t: 0, seed, ents: [], byId: new Map(), nextId: 1, fx: [], proj: [], decals: [], over: null, msgT: 0, visT: 0, aiT: 0, endT: 0, oreT: 0, reveal: autoPlayer, demo: false };
+  G = { t: 0, seed, ents: [], byId: new Map(), nextId: 1, fx: [], proj: [], decals: [], wrecks: [], burning: [], shake: 0, over: null, msgT: 0, visT: 0, aiT: 0, endT: 0, oreT: 0, reveal: autoPlayer, demo: false };
   timers.length = 0;
   G.teams = [mkTeam(0, autoPlayer), mkTeam(1, true)];
   genMap();
@@ -1210,6 +1192,10 @@ function damage(e, dmg, w, src) {
   e.dmgT = 0.15;
   if (e.team === 0 && e.kind === 'b' && G.t - G.teams[0].lastWarn > 20) { G.teams[0].lastWarn = G.t; say('我方基地遭到攻击', true); sfx('alert'); }
   if (e.kind === 'u' && UDEF[e.type].weapon && alive(src) && src.team !== e.team) retaliate(e, src);
+  if (e.team === 0 && !G.teams[0].ai && alive(src) && src.team !== 0 && (e.kind === 'b' || !UDEF[e.type].weapon) && G.t > (G.defT || 0)) {
+    G.defT = G.t + 1;
+    for (const u of G.ents) if (u.team === 0 && u.kind === 'u' && UDEF[u.type].weapon && u.order.type === 'idle' && !alive(u.target) && Math.hypot(u.x - e.x, u.y - e.y) < 10 * T) u.target = src;
+  }
   if (alive(src) && G.teams[e.team].ai) G.teams[e.team].ai_.help = src;
   if (e.hp <= 0) kill(e, src);
 }
@@ -1246,15 +1232,20 @@ function kill(e, src) {
   if (e.kind === 'b') {
     for (const i of e.tiles) bmap[i] = -1;
     fieldVer++; tm.lostB++;
-    const n = e.w * e.h;
-    for (let k = 0; k < n + 2; k++) setTimeout0(k * 0.09, () => boom((e.tx + rnd() * e.w) * T, (e.ty + rnd() * e.h) * T, 1.1));
+    // a chain of blasts across the footprint, a big final one, the building sinks, then burning rubble
+    const n = e.w * e.h, big = Math.min(3.2, 1.6 + n * 0.17);
+    addWreck(e);
+    for (let k = 0; k < n + 2; k++) setTimeout0(k * 0.1, () => boom((e.tx + 0.15 + rnd() * (e.w - 0.3)) * T, (e.ty + 0.15 + rnd() * (e.h - 0.3)) * T, 0.8 + rnd() * 0.5));
+    setTimeout0((n + 2) * 0.1, () => { boom(e.x, e.y, big); debris(e.x, e.y, 6 + n, 1.4); if (seen(e)) sfx('bigboom', e.x, e.y); });
     G.decals.push({ k: 'rubble', x: e.tx * T, y: e.ty * T, w: e.w * T, h: e.h * T, seed: e.id });
-    if (seen(e)) sfx('bigboom', e.x, e.y);
+    G.decals.push({ k: 'scorch', x: e.x, y: e.y, r: Math.max(e.w, e.h) * T * 0.75 });
+    G.burning.push({ x: e.x, y: e.y, w: e.w * T * 0.7, h: e.h * T * 0.7, t: 10, smokeT: 0.5 });
+    if (seen(e)) sfx('boom', e.x, e.y);
     recount();
   } else {
     tm.lostU++;
     if (UDEF[e.type].cat === 'veh') {
-      boom(e.x, e.y, 1.3); G.decals.push({ k: 'scorch', x: e.x, y: e.y, r: 16 });
+      boom(e.x, e.y, e.type === 'mcv' ? 2 : 1.5); addWreck(e); G.decals.push({ k: 'scorch', x: e.x, y: e.y, r: 20 });
       if (seen(e)) sfx('boom', e.x, e.y);
     } else {
       if (e.crushed) { G.decals.push({ k: 'squash', x: e.x, y: e.y, team: e.team, a: rnd() * 6 }); if (seen(e)) sfx('squish', e.x, e.y); }
@@ -1266,20 +1257,120 @@ function kill(e, src) {
 }
 const timers = [];
 function setTimeout0(delay, fn) { timers.push({ t: G.t + delay, fn }); }
+// s ~ 0.5 shell hit, 1.5 vehicle, 2.5+ building. Fireball (sprite sheet) + ground glow + sparks + smoke; big ones add a shock ring, debris and shake.
 function boom(x, y, s) {
-  G.fx.push({ k: 'boom', x, y, z: 2, t: 0, life: 0.45 + s * 0.25, s: 10 * s });
-  for (let k = 0; k < 4 * s; k++) G.fx.push({ k: 'spark', x, y, z: 4, vx: (rnd() - .5) * 110 * s, vy: (rnd() - .5) * 110 * s, vz: 60 + rnd() * 120 * s, t: 0, life: 0.3 + rnd() * 0.4, c: rnd() < .5 ? '#ffcf5a' : '#ff7a2e' });
-  puff(x, y, false, 4);
+  G.fx.push({ k: 'ex', x, y, z: 0, t: 0, life: 0.5 + s * 0.28, s: 30 * s, v: rnd() < .5 ? 0 : 1, flip: rnd() < .5 });
+  G.fx.push({ k: 'glow', x, y, z: 0, t: 0, life: 0.18 + s * 0.12, s: 26 * s });
+  for (let k = 0; k < 3 + 4 * s; k++) G.fx.push({ k: 'spark', x, y, z: 4, vx: (rnd() - .5) * 120 * s, vy: (rnd() - .5) * 120 * s, vz: 70 + rnd() * 130 * s, t: 0, life: 0.35 + rnd() * 0.45, c: rnd() < .5 ? '#ffd970' : '#ff7a2e' });
+  for (let k = 0; k < 1 + s; k++) G.fx.push({ k: 'smoke', x: x + (rnd() - .5) * 10 * s, y: y + (rnd() - .5) * 10 * s, z: 4 + rnd() * 8 * s, t: -0.15 * s, life: 1.4 + s * 0.6, s: 4 + 3 * s, vx: (rnd() - .5) * 6, vy: (rnd() - .5) * 6, vz: 12 + rnd() * 8 });
+  if (s >= 1) {
+    G.fx.push({ k: 'ring', x, y, z: 0, t: 0, life: 0.4 + s * 0.08, s: 22 * s });
+    debris(x, y, Math.round(2 + s * 2), s);
+    shake(x, y, s * 2.2);
+  } else G.fx.push({ k: 'dirt', x, y, z: 0, t: 0, life: 0.7, s: 6 });
+}
+function debris(x, y, n, s = 1) {
+  for (let k = 0; k < n; k++) {
+    const a = rnd() * Math.PI * 2, v = 40 + rnd() * 70 * s;
+    G.fx.push({ k: 'deb', x, y, z: 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 90 + rnd() * 110 * s, t: 0, life: 1.6 + rnd(), s: 1.5 + rnd() * 2.2, rot: rnd() * 6, vr: (rnd() - .5) * 18, smokeT: 0, c: rnd() < .5 ? '#3a3633' : '#5d5853' });
+  }
+}
+function shake(x, y, amt) {
+  if (!G || G.demo) return;
+  const [ix, iy] = P(x, y), cx = cam.x + view.w / cam.z / 2, cy = cam.y + view.h / cam.z / 2;
+  const d = Math.hypot(ix - cx, iy - cy) / (view.w / cam.z);
+  if (d < 1) G.shake = Math.max(G.shake || 0, amt * (1 - d));
+}
+// a burnt-out wreck or a collapsing building, drawn in the depth-sorted list
+function addWreck(e) {
+  const team = e.team;
+  if (e.kind === 'b') {
+    const spr = bldSpr(e.type === 'turret' ? 'turretBase' : e.type, team);
+    G.wrecks.push({ kind: 'w', b: true, x: e.x, y: e.y, ax: e.tx * T, ay: e.ty * T, x1: (e.tx + e.w) * T, y1: (e.ty + e.h) * T, spr: burnt(spr), t: 0, life: 1.3, burn: 0 });
+  } else {
+    const sprs = [unitSpr(e.type, team, e.dir)]; if (e.type === 'tank') sprs.push(unitSpr('turret', team, e.tdir));
+    G.wrecks.push({ kind: 'w', x: e.x, y: e.y, sprs: sprs.map(burnt), t: 0, life: 9, burn: 4.5, fireT: 0 });
+  }
+  if (G.wrecks.length > 40) G.wrecks.shift();
+}
+const burntCache = new WeakMap();
+function burnt(spr) {
+  let o = burntCache.get(spr); if (o) return o;
+  const c = document.createElement('canvas'); c.width = spr.cv.width; c.height = spr.cv.height;
+  const x = c.getContext('2d'); x.drawImage(spr.cv, 0, 0);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(22,18,15,.74)'; x.fillRect(0, 0, c.width, c.height);
+  o = { cv: c, ox: spr.ox, oy: spr.oy }; burntCache.set(spr, o); return o;
+}
+// procedural fireball frames, drawn once: blobs that swell, rise and cool from white to orange to soot
+const EXF = 22, EXS = 128;
+let exSheet = null;
+function explosionSheet() {
+  if (exSheet) return exSheet;
+  const cvs = document.createElement('canvas'); cvs.width = EXF * EXS; cvs.height = EXS * 2;
+  const c = cvs.getContext('2d');
+  const stops = [[0, [58, 54, 52]], [0.28, [130, 52, 22]], [0.5, [236, 120, 34]], [0.74, [255, 200, 86]], [1, [255, 248, 222]]];
+  const heatCol = h => { for (let i = 1; i < stops.length; i++) if (h <= stops[i][0]) { const [a, ca] = stops[i - 1], [b, cb] = stops[i], f = (h - a) / (b - a); return ca.map((v, j) => Math.round(v + (cb[j] - v) * f)); } return stops[stops.length - 1][1]; };
+  for (let v = 0; v < 2; v++) {
+    const R = mulberry(91 + v * 37), blobs = [];
+    for (let k = 0; k < 16; k++) { const a = R() * Math.PI * 2, d = Math.sqrt(R()); blobs.push({ ax: Math.cos(a) * d, ay: Math.sin(a) * d * 0.55, r: 0.16 + R() * 0.16, heat: R(), delay: R() * 0.3, rise: 0.5 + R() * 0.7 }); }
+    blobs.sort((a, b) => a.heat - b.heat);
+    for (let f = 0; f < EXF; f++) {
+      const t = f / (EXF - 1), ox = f * EXS + EXS / 2, oy = v * EXS + EXS * 0.66;
+      c.save(); c.beginPath(); c.rect(f * EXS, v * EXS, EXS, EXS); c.clip();
+      for (const b of blobs) {
+        const lt = clamp((t - b.delay * 0.5) / (1 - b.delay * 0.5), 0, 1); if (lt <= 0) continue;
+        const grow = 1 - Math.pow(1 - lt, 2.4);
+        const x = ox + b.ax * EXS * 0.24 * grow, y = oy + b.ay * EXS * 0.2 * grow - lt * lt * EXS * 0.2 * b.rise;
+        const r = EXS * b.r * (0.4 + 0.6 * grow) * (1 + lt * 0.35);
+        const h = clamp(1.05 - lt * 1.45 + b.heat * 0.35, 0, 1), col = heatCol(h);
+        const al = lt < 0.6 ? 1 : Math.max(0, 1 - (lt - 0.6) / 0.4);
+        const g = c.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.05, x, y, r);
+        g.addColorStop(0, `rgba(${Math.min(255, col[0] + 30)},${Math.min(255, col[1] + 30)},${Math.min(255, col[2] + 25)},${al})`);
+        g.addColorStop(0.65, `rgba(${col[0]},${col[1]},${col[2]},${al * 0.9})`);
+        g.addColorStop(1, `rgba(${col[0] * 0.6 | 0},${col[1] * 0.5 | 0},${col[2] * 0.5 | 0},0)`);
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+      c.restore();
+    }
+  }
+  return exSheet = cvs;
 }
 function puff(x, y, fire, z = 0) { G.fx.push({ k: fire ? 'fire' : 'smoke', x: x + (rnd() - .5) * 6, y: y + (rnd() - .5) * 6, z, t: 0, life: fire ? 0.6 : 1.4, s: fire ? 4 : 5, vx: (rnd() - .5) * 6, vy: (rnd() - .5) * 6, vz: 16 }); }
 function stepFx(dt) {
+  const add = [];
   for (const f of G.fx) {
     f.t += dt;
+    if (f.t < 0) continue;
     if (f.vx !== undefined) { f.x += f.vx * dt; f.y += f.vy * dt; }
-    if (f.vz !== undefined) { f.z += f.vz * dt; if (f.k === 'spark') { f.vz -= 320 * dt; if (f.z < 0) { f.z = 0; f.vz *= -0.3; f.vx *= 0.5; f.vy *= 0.5; } } }
+    if (f.vz !== undefined) {
+      f.z += f.vz * dt;
+      if (f.k === 'spark' || f.k === 'deb') {
+        f.vz -= 320 * dt;
+        if (f.z < 0) { f.z = 0; f.vz *= -0.3; f.vx *= 0.45; f.vy *= 0.45; }
+        if (f.k === 'deb') { f.rot += f.vr * dt; if (f.z > 1 && (f.smokeT -= dt) <= 0) { f.smokeT = 0.05; add.push({ k: 'smoke', x: f.x, y: f.y, z: f.z, t: 0, life: 0.6, s: 2, vz: 4 }); } }
+      }
+      if (f.k === 'smoke') f.vz *= 1 - dt * 0.4;
+    }
   }
+  for (const a of add) G.fx.push(a);
+  // wrecks burn for a while; burning rubble smokes
+  for (const w of G.wrecks) {
+    w.t += dt;
+    if (!w.b && w.t < w.burn && (w.fireT -= dt) <= 0) {
+      w.fireT = 0.09;
+      G.fx.push({ k: 'fire', x: w.x + (rnd() - .5) * 10, y: w.y + (rnd() - .5) * 10, z: 6 + rnd() * 4, t: 0, life: 0.5, s: 3 + rnd() * 2, vz: 22 });
+      if (rnd() < 0.5) G.fx.push({ k: 'smoke', x: w.x, y: w.y, z: 12, t: 0, life: 2.4, s: 4 + rnd() * 2, vx: 3, vy: -3, vz: 18, dark: true });
+    }
+  }
+  G.wrecks = G.wrecks.filter(w => w.t < w.life);
+  for (const r of G.burning) {
+    r.t -= dt;
+    if ((r.smokeT -= dt) <= 0) { r.smokeT = 0.18; G.fx.push({ k: 'smoke', x: r.x + (rnd() - .5) * r.w, y: r.y + (rnd() - .5) * r.h, z: 4, t: 0, life: 3, s: 5 + rnd() * 3, vx: 4, vy: -4, vz: 16, dark: true }); if (rnd() < 0.4) G.fx.push({ k: 'fire', x: r.x + (rnd() - .5) * r.w, y: r.y + (rnd() - .5) * r.h, z: 2, t: 0, life: 0.6, s: 3 + rnd() * 2, vz: 18 }); }
+  }
+  G.burning = G.burning.filter(r => r.t > 0);
+  if (G.shake) { G.shake *= Math.exp(-dt * 7); if (G.shake < 0.15) G.shake = 0; }
   G.fx = G.fx.filter(f => f.t < f.life);
-  if (G.fx.length > 700) G.fx.splice(0, G.fx.length - 700);
+  if (G.fx.length > 900) G.fx.splice(0, G.fx.length - 900);
   for (let i = timers.length - 1; i >= 0; i--) if (timers[i].t <= G.t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
 }
 
@@ -1313,8 +1404,8 @@ function runAI(tm) {
       if (tm.powerP - tm.powerU < 30) want = 'power';
       else if ((tm.cnt.turret || 0) < 6 && tm.credits > 1500) want = 'turret';
       else if ((tm.cnt.refinery || 0) < 3 && tm.credits > 2500) want = 'refinery';
-      else if ((tm.cnt.factory || 0) < 2 && tm.credits > 3000) want = 'factory';
-      else if ((tm.cnt.barracks || 0) < 2 && tm.credits > 2000) want = 'barracks';
+      else if (DIFF[difficulty].expand && (tm.cnt.factory || 0) < 2 && tm.credits > 3000) want = 'factory';
+      else if (DIFF[difficulty].expand && (tm.cnt.barracks || 0) < 2 && tm.credits > 2000) want = 'barracks';
     }
     if (want && want !== 'power' && netAfter(want) < 0) want = 'power';
     if (want && startBuilding(tm, want) && s.step < AI_ORDER.length && want === AI_ORDER[s.step]) s.step++;
@@ -1322,14 +1413,16 @@ function runAI(tm) {
   if (tm.credits > 800) for (const b of myB) if (!b.repairing && b.hp < b.maxhp * 0.7) setRepair(b, true);
   // --- units
   const harvs = myU.filter(u => u.type === 'harv').length, refs = tm.cnt.refinery || 0;
+  const homeArmy = myU.filter(u => UDEF[u.type].weapon && !s.waveIds.has(u.id)).length;
+  const hoard = homeArmy >= s.wave + DIFF[difficulty].keep;
   if (tm.cnt.factory) {
     // no harvesters left: drop the vehicle queue so a new one comes first
     if (refs > 0 && harvs === 0 && tm.q.veh[0] !== 'harv') { while (tm.q.veh.length) cancelUnit(tm, tm.q.veh[tm.q.veh.length - 1]); queueUnit(tm, 'harv'); }
     const wantHarv = refs > 0 && harvs + tm.q.veh.filter(t => t === 'harv').length < Math.min(refs * 2, 4) && G.t > 60;
     if (wantHarv && tm.q.veh.length < 2 && !tm.q.veh.includes('harv')) queueUnit(tm, 'harv');
-    else if (tm.q.veh.length < 2 && tm.credits > 900) queueUnit(tm, 'tank');
+    else if (tm.q.veh.length < 2 && tm.credits > 900 && !hoard) queueUnit(tm, 'tank');
   }
-  if (tm.cnt.barracks && tm.q.inf.length < 2 && tm.credits > 350) queueUnit(tm, rnd() < 0.55 ? 'rifle' : 'rocket');
+  if (tm.cnt.barracks && tm.q.inf.length < 2 && tm.credits > 350 && !hoard) queueUnit(tm, rnd() < 0.55 ? 'rifle' : 'rocket');
   // --- defence: anything hostile near our buildings draws idle army units
   const army = myU.filter(u => G.byId.has(u.id) && UDEF[u.type].weapon);
   let threat = null;
@@ -1351,9 +1444,12 @@ function runAI(tm) {
   const home = army.filter(u => !s.waveIds.has(u.id));
   // attack when the wave is big enough, or with whatever is at home if it has waited too long
   if (G.t > s.nextAttack && (home.length >= s.wave || (G.t > s.nextAttack + 100 && home.length >= 3))) {
-    for (const u of home) s.waveIds.add(u.id);
+    // send the wave's size (tanks first), keep the rest at home
+    const pick = [...home].sort((a, b) => (UDEF[b.type].cat === 'veh') - (UDEF[a.type].cat === 'veh')).slice(0, s.wave);
+    for (const u of pick) s.waveIds.add(u.id);
     s.wave = Math.min(s.wave + DIFF[difficulty].waveGrow, DIFF[difficulty].waveMax);
     s.nextAttack = G.t + DIFF[difficulty].gap;
+    if (!G.teams[1 - tm.i].ai) { say('雷达发现敌军出动', true); sfx('alert'); }
   }
   if (s.waveIds.size) {
     const wave = [...s.waveIds].map(id => G.byId.get(id));
@@ -1406,7 +1502,7 @@ function resize() {
   cv.width = Math.round(view.w * view.dpr); cv.height = Math.round(view.h * view.dpr);
   clampCam();
 }
-const defaultZoom = () => compact ? clamp(view.h / (7.5 * T), 0.7, 1.4) : clamp(view.w / (13 * 2 * T), 0.55, 1.5);
+const defaultZoom = () => compact ? clamp(view.h / (8 * T), 0.7, 1.4) : clamp(view.w / (13 * 2 * T), 0.55, 1.5);
 function clampCam() {
   const minZ = Math.max(view.w / ISO_W, view.h / ISO_H) * 1.6;
   cam.z = clamp(cam.z, minZ, 2.2);
@@ -1748,7 +1844,8 @@ function render() {
   const z = cam.z * view.dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#06080a'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z);
+  const shx = G.shake ? (Math.random() - .5) * G.shake * 2 : 0, shy = G.shake ? (Math.random() - .5) * G.shake * 2 : 0;
+  ctx.setTransform(z, 0, 0, z, (-cam.x + shx) * z, (-cam.y + shy) * z);
   ctx.imageSmoothingEnabled = true;
   // visible tile range (inverse-project the screen corners, with room for tall things)
   const cs = [[0, 0], [view.w, 0], [0, view.h + 120], [view.w, view.h + 120]].map(([a, b]) => s2w(a, b));
@@ -1782,10 +1879,12 @@ function render() {
   const list = [];
   for (const p of props) { if (p.x < tx0 * T - T || p.x > (tx1 + 1) * T || p.y < ty0 * T - T || p.y > (ty1 + 1) * T || !expl[tileOf(p.x, p.y)]) continue; const [ix, iy] = P(p.x, p.y); if (onScreenI(ix, iy)) list.push(p); }
   for (const e of G.ents) { if (!seen(e)) continue; const [ix, iy] = P(e.x, e.y); if (onScreenI(ix, iy, 120, 90)) list.push(e); }
+  for (const w of G.wrecks) { if (!expl[tileOf(w.x, w.y)]) continue; const [ix, iy] = P(w.x, w.y); if (onScreenI(ix, iy, 120, 90)) list.push(w); }
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   for (const e of list) {
     if (e.kind === 'b') drawBuilding(ctx, e, TEAM[e.team]);
     else if (e.kind === 'u') drawUnit(ctx, e, TEAM[e.team]);
+    else if (e.kind === 'w') drawWreck(ctx, e);
     else drawProp(ctx, e);
   }
   for (const f of G.fx) drawFx(f);
@@ -1971,6 +2070,20 @@ function drawBuilding(c, b, tc, ghost) {
   }
   if (!ghost && b.repairing && G && (G.t * 2 | 0) % 2) drawWrench(c, b);
 }
+function drawWreck(c, w) {
+  if (w.b) {
+    // the building sinks into its own rubble, cut off along the front edges of its footprint
+    const p = clamp(w.t / w.life, 0, 1), L = P(w.ax, w.y1), B = P(w.x1, w.y1), Rt = P(w.x1, w.ay);
+    c.save(); c.beginPath(); c.moveTo(L[0] - 40, L[1]); c.lineTo(B[0], B[1]); c.lineTo(Rt[0] + 80, Rt[1]); c.lineTo(Rt[0] + 80, Rt[1] - 400); c.lineTo(L[0] - 40, L[1] - 400); c.closePath(); c.clip();
+    c.globalAlpha *= 1 - p * 0.6;
+    drawSprite(c, w.spr, w.ax, w.ay, -p * p * 34);
+    c.restore();
+    return;
+  }
+  c.save(); c.globalAlpha *= w.t > w.life - 1.5 ? (w.life - w.t) / 1.5 : 1;
+  for (const s of w.sprs) drawSprite(c, s, w.x, w.y, 0);
+  c.restore();
+}
 function drawWrench(c, b) {
   const [sx, sy] = P(b.x, b.y, BDEF[b.type].H + 18);
   c.save(); c.translate(sx, sy); c.rotate(-0.7);
@@ -2022,23 +2135,52 @@ function drawHp(e) {
   for (let k = 0; k < segs; k++) if (k / segs < f) ctx.fillRect(x + k * sw, y, sw - 0.8, 2.5);
 }
 function drawFx(f) {
+  if (f.t < 0) return;
   const p = f.t / f.life, [sx, sy] = P(f.x, f.y, f.z || 0);
   switch (f.k) {
     case 'tracer': { const [ex, ey] = P(f.x2, f.y2, f.z2 || 0); ctx.strokeStyle = `rgba(255,236,160,${1 - p})`; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); break; }
     case 'flash': ctx.fillStyle = `rgba(255,240,170,${1 - p})`; ctx.beginPath(); ctx.arc(sx, sy, f.s * (1 - p * .5), 0, 7); ctx.fill(); break;
-    case 'boom': {
-      const r = f.s * (0.5 + p * 1.4);
-      const g = ctx.createRadialGradient(sx, sy - r * 0.3, 0, sx, sy - r * 0.3, r);
-      g.addColorStop(0, `rgba(255,250,210,${1 - p})`); g.addColorStop(0.35, `rgba(255,170,50,${(1 - p) * 0.9})`); g.addColorStop(1, 'rgba(120,40,10,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy - r * 0.3, r, 0, 7); ctx.fill(); break;
+    case 'ex': {
+      if (f.t < 0) break;
+      const fr = Math.min(EXF - 1, p * EXF | 0), S = f.s;
+      ctx.save(); if (f.flip) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
+      ctx.drawImage(explosionSheet(), fr * EXS, f.v * EXS, EXS, EXS, sx - S / 2, sy - S * 0.66, S, S);
+      ctx.restore(); break;
+    }
+    case 'glow': {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const r = f.s * (0.7 + p * 0.6), g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 1.4);
+      g.addColorStop(0, `rgba(255,190,90,${0.55 * (1 - p)})`); g.addColorStop(1, 'rgba(255,120,30,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.4, r * 0.7, 0, 0, 7); ctx.fill(); ctx.restore(); break;
+    }
+    case 'ring': {
+      const r = f.s * (0.3 + p * 1.2);
+      ctx.strokeStyle = `rgba(235,220,190,${0.55 * (1 - p)})`; ctx.lineWidth = 2.5 * (1 - p) + 0.5;
+      ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.41, r * 0.71, 0, 0, 7); ctx.stroke(); break;
+    }
+    case 'dirt': {
+      ctx.fillStyle = `rgba(110,92,64,${0.55 * (1 - p)})`;
+      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(sx + (k - 1.5) * 3 * (1 + p), sy - 3 - p * 8 - (k % 2) * 3, f.s * (0.5 + p * 0.7), 0, 7); ctx.fill(); }
+      break;
+    }
+    case 'deb': {
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(f.rot); ctx.globalAlpha = p > 0.75 ? (1 - p) / 0.25 : 1;
+      ctx.fillStyle = f.c; ctx.fillRect(-f.s, -f.s * 0.6, f.s * 2, f.s * 1.2);
+      ctx.restore();
+      if (f.z > 0.5) { const [gx, gy] = P(f.x, f.y); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(gx - 1, gy - 0.5, 2, 1); }
+      break;
     }
     case 'spark': ctx.fillStyle = f.c; ctx.globalAlpha = 1 - p; ctx.fillRect(sx - 1, sy - 1, 2, 2); ctx.globalAlpha = 1; break;
     case 'smoke': case 'vapor': {
       const a = f.k === 'vapor' ? (1 - p) * 0.4 : (1 - p) * 0.45;
-      ctx.fillStyle = f.k === 'vapor' ? `rgba(235,240,245,${a})` : `rgba(70,70,70,${a})`;
+      ctx.fillStyle = f.k === 'vapor' ? `rgba(235,240,245,${a})` : f.dark ? `rgba(38,36,35,${a * 1.2})` : `rgba(74,72,70,${a})`;
       ctx.beginPath(); ctx.arc(sx, sy, f.s * (1 + p * 1.6), 0, 7); ctx.fill(); break;
     }
-    case 'fire': ctx.fillStyle = `rgba(255,${150 - p * 100 | 0},40,${1 - p})`; ctx.beginPath(); ctx.arc(sx, sy, f.s * (1 - p * .5), 0, 7); ctx.fill(); break;
+    case 'fire': {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,${170 - p * 120 | 0},${60 - p * 40 | 0},${0.9 * (1 - p)})`; ctx.beginPath(); ctx.arc(sx, sy, f.s * (1 - p * .5), 0, 7); ctx.fill();
+      ctx.restore(); break;
+    }
     case 'body': {
       if (!expl[tileOf(f.x, f.y)] && f.team !== 0) break;
       ctx.globalAlpha = p > 0.7 ? (1 - p) / 0.3 : 1;
@@ -2113,7 +2255,6 @@ cv.addEventListener('pointerdown', e => { lastPointerTouch = e.pointerType !== '
 cv.addEventListener('pointerdown', e => {
   if (!G || paused) return;
   audioInit();
-  if (compact && document.body.classList.contains('panel-open')) { setPanel(false); return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   camVel.x = camVel.y = 0;
@@ -2331,7 +2472,6 @@ function beginPlacing() {
   }
   if (best) { placing.tx = best[0]; placing.ty = best[1]; if (!onScreen({ x: (best[0] + d.w / 2) * T, y: (best[1] + d.h / 2) * T })) centerOn((best[0] + d.w / 2) * T, (best[1] + d.h / 2) * T); }
   placeBar.hidden = false;
-  if (compact) setPanel(false);
   sel.clear(); selB = null; refreshSelUI();
 }
 function ghostAt(w) { const d = BDEF[placing.type]; placing.tx = Math.floor(w.x / T - d.w / 2 + 0.5); placing.ty = Math.floor(w.y / T - d.h / 2 + 0.5); }
@@ -2448,23 +2588,8 @@ function updateGrid() {
 }
 const credEl = document.getElementById('cred'), clockEl = document.getElementById('clock'), pwrEl = document.getElementById('pwr'), pwrTxt = document.getElementById('pwrTxt');
 let shownCred = 0;
-const rCred = document.getElementById('rCred'), rPwr = document.getElementById('rPwr'), rBuild = document.getElementById('rBuild'), rRadar = document.getElementById('rRadar'), rClock = document.getElementById('rClock');
-const rbCtx = rBuild.querySelector('canvas').getContext('2d');
-let rbIcon = '';
 function updateHUD(dt) {
   const tm = G.teams[0];
-  if (compact) {
-    rCred.textContent = '$' + Math.floor(shownCred);
-    rClock.textContent = clockEl.textContent;
-    rPwr.querySelector('i').style.width = clamp(tm.powerU / Math.max(1, tm.powerP), 0, 1) * 100 + '%';
-    rPwr.classList.toggle('low', tm.low);
-    // the build button shows what is being built and how far along it is
-    const item = tm.bq ? tm.bq.type : tm.q.veh[0] || tm.q.inf[0] || '';
-    const prog = tm.bq ? tm.bq.prog : item ? (tm.qp[UDEF[item].cat] || { prog: 0 }).prog : 0;
-    rBuild.style.setProperty('--p', item ? prog.toFixed(3) : 0);
-    rBuild.classList.toggle('ready', !!(tm.bq && tm.bq.ready));
-    if (item !== rbIcon) { rbIcon = item; rbCtx.clearRect(0, 0, 96, 72); if (item) rbCtx.drawImage(iconFor(item), 0, 0, 96, 72); }
-  }
   const diff = tm.credits - shownCred; shownCred += Math.abs(diff) < 2 ? diff : diff * Math.min(1, dt * 8);
   credEl.textContent = '$' + Math.floor(shownCred);
   const s = G.t | 0; clockEl.textContent = String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -2525,7 +2650,7 @@ function sfx(name, x, y) {
     case 'cannon': noise(0.28, 'lowpass', 1400, 120, 0.7); tone(0.2, 'sine', 140, 45, 0.5); break;
     case 'rocket': noise(0.35, 'bandpass', 700, 2600, 0.35, 2); break;
     case 'boom': noise(0.6, 'lowpass', 900, 60, 0.8); tone(0.4, 'sine', 90, 30, 0.6); break;
-    case 'bigboom': noise(1.2, 'lowpass', 700, 40, 1); tone(0.9, 'sine', 70, 22, 0.8); break;
+    case 'bigboom': noise(1.6, 'lowpass', 900, 35, 1); tone(1.2, 'sine', 75, 20, 0.9); noise(0.4, 'bandpass', 2500, 600, 0.25, 0.8); break;
     case 'die': noise(0.12, 'bandpass', 600, 300, 0.2, 3); break;
     case 'click': tone(0.04, 'square', 1200, 900, 0.08); break;
     case 'ack': tone(0.05, 'square', 700, 700, 0.07); tone(0.05, 'square', 1050, 1050, 0.07, 0.06); break;
@@ -2585,20 +2710,12 @@ function applyLayout() {
   if (c !== compact) {
     compact = c;
     document.body.classList.toggle('compact', c);
-    if (c) mapEl.append(mini); else { mini0.insertBefore(mini, miniNext); document.body.classList.remove('panel-open', 'radar-open'); }
-    rbIcon = '-';
+    if (c) mapEl.append(mini); else { mini0.insertBefore(mini, miniNext); document.body.classList.remove('radar-open'); }
   }
   if (G) resize();
 }
-function setPanel(open) { document.body.classList.toggle('panel-open', open); rBuild.setAttribute('aria-expanded', String(open)); }
-rBuild.addEventListener('click', () => {
-  audioInit();
-  const tm = G && G.teams[0];
-  // a finished building goes straight to placing; otherwise open or close the build panel
-  if (tm && tm.bq && tm.bq.ready && !document.body.classList.contains('panel-open')) { setTab('b'); beginPlacing(); return; }
-  setPanel(!document.body.classList.contains('panel-open'));
-});
-rRadar.addEventListener('click', () => { const on = !document.body.classList.contains('radar-open'); document.body.classList.toggle('radar-open', on); rRadar.setAttribute('aria-pressed', String(on)); });
+const radarBtn = document.getElementById('radarBtn');
+radarBtn.addEventListener('click', () => { const on = !document.body.classList.contains('radar-open'); document.body.classList.toggle('radar-open', on); radarBtn.setAttribute('aria-pressed', String(on)); });
 addEventListener('resize', applyLayout);
 applyLayout();
 let lastT = performance.now(), acc = 0, uiT = 0;
@@ -2667,6 +2784,7 @@ window.__amove = (u, x, y) => orderMove([u], x, y, 'amove');
 window.__move = (u, x, y) => orderMove([u], x, y, 'move');
 window.__attack = (u, t) => orderAttack([u], t);
 window.__deploy = u => deploy(u);
+window.__kill = e => kill(e, null);
 window.__addBuilding = (team, type, tx, ty) => { const b = addBuilding(team, type, tx, ty); b.bu = 1; recount(); return b; };
 window.__sprTime = () => { SPR.clear(); const out = {}; for (const n of ['hq','power','refinery','barracks','factory','turretBase']) { const t = performance.now(); bldSpr(n, 0); out[n] = +(performance.now() - t).toFixed(1); } for (const n of ['tank','turret','harv','mcv','gun']) { const t = performance.now(); for (let d = 0; d < 32; d++) unitSpr(n, 0, d / 32 * Math.PI * 2); out[n + 'x32'] = +(performance.now() - t).toFixed(1); } return out; };
 window.__w2s = (x, y) => { const r = cv.getBoundingClientRect(); const [ix, iy] = P(x, y, 6); return { x: r.left + (ix - cam.x) * cam.z, y: r.top + (iy - cam.y) * cam.z }; };

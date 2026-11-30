@@ -17,7 +17,7 @@ const path = require('path');
   // let the AI drive the player's side for a while
   await pg.evaluate(() => { const G = __cf.G; G.teams[0].ai = true; __cf.fast(30 * 200); G.teams[0].ai = false; });
   await pg.evaluate(() => { const G = __cf.G; const hq = G.ents.find(e => e.team === 0 && e.type === 'hq'); });
-  if (await pg.evaluate(() => document.body.classList.contains('compact'))) { await pg.click('#rBuild'); await pg.click('#rRadar'); }
+  if (await pg.evaluate(() => document.body.classList.contains('compact'))) { await pg.click('#radarBtn'); }
   await pg.click('#tabU');
   // give a few units ranks so the insignia show up
   await pg.evaluate(() => { const us = __cf.G.ents.filter(e => e.team === 0 && e.kind === 'u' && e.type !== 'harv'); us.slice(0, 3).forEach(u => u.rank = 1); us.slice(3, 6).forEach(u => u.rank = 2); });

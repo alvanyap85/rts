@@ -41,7 +41,7 @@ This builds `www/`, copies it into the Android project and opens Android Studio.
 node test/sim.cjs 1,2,3
 ```
 
-Plays AI-vs-AI games at full speed for the given map seeds (optional second argument: difficulty 0-2) and prints each side's buildings, units and income per minute, how the game ended and the slowest simulation step. It also writes `test/page.html`, which the other two scripts load.
+Plays AI-vs-AI games at full speed for the given map seeds (optional second argument: difficulty 0-2) and prints each side's buildings, units and income per minute, how the game ended and the slowest simulation step. Since the AI's waves are capped, AI-vs-AI games on normal often don't finish in 30 minutes; that's expected. It also writes `test/page.html`, which the other scripts load.
 
 ```bash
 node test/touch.cjs
@@ -66,6 +66,18 @@ node test/zoom.cjs
 ```
 
 Saves a close-up of the base at high zoom (`test/zoom.png`) for checking the voxel art.
+
+```bash
+node test/fx.cjs
+```
+
+Saves screenshots of a tank and a war factory blowing up, at a few moments (`test/fx-*.png`).
+
+```bash
+node test/waves.cjs
+```
+
+Lists when the AI attacks and with how many units over the first 15 minutes, per difficulty. This is the pressure a player has to defend against; check it after changing `DIFF`.
 
 ```bash
 node test/duel.cjs 10
@@ -98,7 +110,19 @@ Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoev
 - **Production:** the cost is paid as progress is made, and progress stalls when money runs out. One building at a time; infantry and vehicles each have a queue of up to 9. Each extra barracks or war factory makes its queue 60% faster. Long-press an icon to cancel and get the money back.
 - **Ore:** mined-out tiles slowly grow back, so the economy never runs dry.
 - **Pathing:** flow fields (Dijkstra from the target, cached), plus straight-line moves when the way is clear, plus unit separation.
-- **AI:** fixed opening build order, then power, turrets, refineries and a second barracks and war factory once it has money. It keeps its harvesters topped up and defends its base. It attacks in waves that grow each time (`DIFF` sets the first attack, wave size and timing per difficulty). If it waits 100 s past an attack time without reaching the wave size, it attacks with what it has (at least 3 units).
+- **AI:** fixed opening build order, then power, turrets, refineries and (normal and hard) a second barracks and war factory once it has money. It keeps its harvesters topped up and defends its base. It attacks in waves: each wave sends exactly the wave size (tanks first) and the rest stay home. Once its home army is `keep` units past the next wave's size, it stops training combat units. If it waits 100 s past an attack time without reaching the wave size, it attacks with what it has (at least 3 units). When a wave sets off, you get a radar warning.
+
+  | | First attack | Waves | Gap | AI production |
+  |---|---|---|---|---|
+  | 简单 easy | 6:00, 4 units | +1 each, up to 8 | 150 s | 60% |
+  | 普通 normal | 4:30, 6 units | +2 each, up to 14 | 110 s | 85% |
+  | 困难 hard | 3:00, 8 units | +2 each, up to 20 | 80 s | 110% |
+- **Base defence help:** when one of your buildings or harvesters is shot, your idle armed units within 10 tiles go after the attacker (and come back if they chase too far).
+- **Explosions:**
+  - Fireballs come from a procedural sprite sheet (`explosionSheet`: 2 variants × 22 frames of blobs that swell, rise and cool from white to orange to soot). Each fireball also gets a ground glow, sparks, smoke and, for small hits, a puff of dirt.
+  - Bigger blasts add a shock ring, debris that arcs out trailing smoke, and screen shake when they're near the camera.
+  - Destroyed vehicles leave a burnt wreck that burns and smokes for a few seconds, then fades.
+  - A destroyed building goes off in a chain of blasts and one big one. It sinks into its rubble while blackening, and the rubble burns and smokes for 10 s.
 - **Shroud:** unexplored ground is black. Once explored it stays fully visible, enemy units included, as in the classic games. The minimap works from the start.
 - **Repair and sell:** select one of your buildings to get 维修 / 出售 buttons. Repair restores 5% of the building's health per second, and a full repair costs half its price; it pauses when money runs out. Selling takes two taps (the second shows the amount) and refunds half the price, scaled by health. The building packs up and 1-3 riflemen walk out. The AI repairs buildings below 70% health when it has the money.
 - **Controls (touch):**
@@ -107,16 +131,11 @@ Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoev
   - Camera: a quick one-finger drag pans, and a fling keeps the camera gliding; two fingers zoom; tapping the minimap jumps the camera.
   - The action bar at the bottom changes with the selection: 展开 (MCV), 停止 (units), 维修 / 出售 (your building), 收起 (construction yard), 取消选择. 全军 selects every combat unit.
   - Select a barracks or factory and tap the ground to set its rally point.
-- **Layout:** on short landscape screens (under 520 px tall, i.e. phones) the sidebar becomes a narrow rail: money, power, a 建造 button and a 雷达 button.
-  - 建造 opens the build panel over the map. It shows what is being built and how far along it is, and flashes when a building is ready to place (tapping it then goes straight to placing).
-  - 雷达 shows the minimap over the map.
-  - Tapping the map closes the panel. Buttons are 44 px tall, and the camera starts closer.
-  - Tablets and foldables keep the full sidebar.
+- **Layout:** on short landscape screens (under 520 px tall, i.e. phones) the sidebar shrinks to one narrow column, like the classic sidebar: money, time and power on top, the 建筑 / 部队 tabs, one column of build icons that scrolls, and a 雷达 button that shows the minimap over the map. Buttons are 44 px tall and the camera starts closer. Tablets and foldables keep the full sidebar with the minimap in it.
 - **Controls (mouse):** left-drag to box-select; right- or middle-drag to pan; the wheel zooms; right-click clears the selection or cancels placing.
 
 ## Still to do
 
 1. Try it on real phones (frame rate on cheap phones, button sizes).
-2. More effects: multi-frame explosions, debris, smoke columns, screen shake, building collapse.
-3. Campaign missions, superweapons, engineers, more unit types per side.
-4. App icon, splash screen, store listing, privacy policy, then ads and "Remove ads" as in Block Crumble.
+2. Campaign missions, superweapons, engineers, more unit types per side.
+3. App icon, splash screen, store listing, privacy policy, then ads and "Remove ads" as in Block Crumble.
