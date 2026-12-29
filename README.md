@@ -68,6 +68,12 @@ node test/zoom.cjs
 Saves a close-up of the base at high zoom (`test/zoom.png`) for checking the voxel art.
 
 ```bash
+node test/unfold.cjs
+```
+
+Saves a contact sheet of the MCV transforming into the construction yard, 9 moments (`test/unfold-sheet.png`).
+
+```bash
 node test/fx.cjs
 ```
 
@@ -95,7 +101,7 @@ Equal-cost fights on open ground (tanks vs rocket soldiers, riflemen vs rocket s
 node test/rules.cjs
 ```
 
-Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoever shoots it, that the MCV drives, turns and unfolds, and that a unit ranks up to veteran and elite and that elites repair themselves.
+Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoever shoots it, that the MCV drives, turns and unfolds and the yard packs back up, and that a unit ranks up to veteran and elite and that elites repair themselves.
 
 `test/shot.cjs` takes an optional viewport after the scale (`node test/shot.cjs 1 1180 820`), to check the tablet layout.
 
@@ -104,7 +110,7 @@ Checks that tanks crush enemy infantry, that an attacking AI unit turns on whoev
 - **View:** isometric 2:1. The simulation runs on a flat 72×48 grid of 32 px tiles; everything is drawn through the projection `screen = (x − y, (x + y) / 2 − z)`. Ground layers (terrain, fog, decals) use that projection as a canvas transform.
 - **Voxel art:** vehicles and buildings are voxel models built in code (`MODEL_FN`: boxes, cylinders and paint passes with materials from `M`, 1 voxel = 1 world px). `renderVox` turns a model into a sprite at 2 px per voxel, with light from the upper left, specular highlights, ambient occlusion, edge shading and a baked ground shadow. Team colours are materials, so each team gets its own sprites. Vehicles and turrets are rendered for 32 facings, buildings once. Sprites are made the first time they're needed and cached (`unitSpr`, `bldSpr`). Moving parts (crane arm, doors, flags) and infantry are still drawn with plain canvas shapes on top.
 - **Map:** generated per match and point-symmetric, so both sides get the same ground. A river runs between the bases with three fords. There are ore fields near each base and richer ones toward the middle, and blocking rock and tree clusters. Ore regrows slowly.
-- **Start:** each side gets a base vehicle (MCV), a tank and three riflemen. Double-tap the MCV (or select it and press 展开) to deploy it. It drives to the middle of its tile, turns to face the viewer and unfolds into the construction yard (`stepDeploy`, `drawUnfold`, 1.7 s). Select the yard and press 收起 to pack it back into an MCV; this cancels any building in progress. More MCVs come from the war factory. A side loses when it has no buildings and no MCV left. Units marked `deploys: true` in `UDEF` deploy on a double-tap; for other units a double-tap selects that type.
+- **Start:** each side gets a base vehicle (MCV), a tank and three riflemen. Double-tap the MCV (or select it and press 展开) to deploy it. It drives to the middle of its tile and turns to face the yard's door side. Then it transforms (`yardFrame`, 2.6 s): outrigger legs swing out, the concrete pad spreads from under the truck, the hall's walls rise and push outwards while the truck sinks into them, the roof and team band go on, and the crane telescopes up. Each of the 24 stages is built as a real voxel model and rendered once per team the first time it's needed (`unfoldSpr`). Select the yard and press 收起 to pack it back into an MCV: the same frames play backwards, and any building in progress is cancelled. More MCVs come from the war factory. A side loses when it has no buildings and no MCV left. Units marked `deploys: true` in `UDEF` deploy on a double-tap; for other units a double-tap selects that type.
 - **Buildings:** construction yard, power plant (+100 power), refinery (comes with a harvester), barracks, war factory, sentry gun. A new building must be within 4 tiles of one of your buildings. Low power halves production speed and slows sentry guns.
 - **Units:** rifleman (beats rocket soldiers), rocket soldier (beats tanks, outranges them), tank (beats riflemen, fires on the move), harvester, MCV. Damage multipliers per armour class are in `WDEF`; `test/duel.cjs` shows the balance.
 - **Ranks:** units with a weapon earn the value of what they destroy. At 3× their own cost they become 老兵 (veteran, one silver chevron); at 6× they become 精英 (elite, two gold chevrons and a star).

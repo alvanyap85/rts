@@ -31,6 +31,10 @@ const path = require('path');
     const seen = new Set(); let t = 0;
     while (t < 30 * 8) { cf.step(); t++; const y = G.ents.find(e => e.type === 'hq'); if (G.byId.has(mcv.id)) seen.add(mcv.order.type); if (y) { seen.add(y.unfold !== undefined ? 'unfolding' : 'yard ready'); if (y.unfold === undefined) break; } }
     res.mcv = [...seen].join(' -> ') + ' in ' + (t / 30).toFixed(1) + 's';
+    // ...and packs back up into an MCV
+    const yard = G.ents.find(e => e.type === 'hq'); window.__pack(yard); let t2 = 0;
+    while (t2 < 30 * 5 && !G.ents.some(e => e.type === 'mcv')) { cf.step(); t2++; }
+    res.pack = G.ents.some(e => e.type === 'mcv') && !G.ents.some(e => e.type === 'hq') ? 'yard packed back into an MCV in ' + (t2 / 30).toFixed(1) + 's' : 'pack-up failed';
     // 4. ranks: a tank that keeps killing riflemen becomes veteran, then elite, and heals itself
     G = fresh();
     const vet = window.__addUnit(0, 'tank', 8 * T, 30 * T); const ranks = [];
