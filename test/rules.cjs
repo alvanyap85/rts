@@ -45,6 +45,30 @@ const path = require('path');
     }
     vet.hp = vet.maxhp * 0.5; const h0 = vet.hp; for (let i = 0; i < 30 * 5; i++) cf.step();
     res.ranks = 'ranks seen ' + ranks.join(' -> ') + ' (xp ' + vet.xp + '), elite self-repair over 5 s: ' + (h0 | 0) + ' -> ' + (vet.hp | 0);
+    // 5. deployed riflemen: hold still, out-range and out-last standing ones, stand up again on a move order, still get crushed
+    G = fresh();
+    const br = window.__addUnit(0, 'rifle', 8 * T, 30 * T), foe = window.__addUnit(1, 'rifle', 13.5 * T, 30 * T); foe.hp = foe.maxhp = 1e6; foe.order = { type: 'move', dest: 0, fx: foe.x, fy: foe.y };
+    window.__stance(br, true); const bx = br.x; for (let i = 0; i < 30 * 3; i++) { foe.order = { type: 'idle' }; foe.target = null; foe.x = 13.5 * T; cf.step(); }
+    res.brace = `deployed ${br.dep === 1}, held still ${br.x === bx}, hits at 5.5 tiles ${foe.hp < 1e6}`;
+    window.__move(br, 6 * T, 33 * T); for (let i = 0; i < 30 * 4; i++) { foe.x = 40 * T; cf.step(); }
+    res.standUp = `after a move order: deployed ${br.dep > 0}, moved ${Math.hypot(br.x - bx, br.y - 30 * T) > 40}`;
+    const duel = [];
+    for (let k = 0; k < 6; k++) {
+      G = fresh(); for (let i = 0; i < 6; i++) { const u = window.__addUnit(0, 'rifle', 8 * T, (28 + i * 0.7) * T); u.dep = u.depGoal = 1; window.__amove(window.__addUnit(1, 'rifle', 17 * T, (28 + i * 0.7) * T), 8 * T, 30 * T); }
+      for (let i = 0; i < 30 * 60 && G.ents.some(e => e.team === 0) && G.ents.some(e => e.team === 1); i++) cf.step();
+      duel.push(G.ents.filter(e => e.team === 0).length + ':' + G.ents.filter(e => e.team === 1).length);
+    }
+    res.braceDuel = '6 deployed vs 6 attacking riflemen, survivors ' + duel.join(' ');
+    G = fresh(); const cr = window.__addUnit(0, 'rifle', 10 * T, 30.5 * T); cr.hp = cr.maxhp = 1e4; cr.dep = cr.depGoal = 1; window.__move(window.__addUnit(1, 'tank', 6 * T, 30.5 * T), 13 * T, 30.5 * T);
+    for (let i = 0; i < 30 * 5; i++) cf.step(); res.braceCrush = 'tank drives over a deployed rifleman: ' + (cr.crushed ? 'crushed' : 'not crushed, hp ' + (cr.hp | 0));
+    const vs = (n, type, k) => { const out = []; for (let r = 0; r < 6; r++) { G = fresh(); for (let i = 0; i < 16; i++) { const u = window.__addUnit(0, 'rifle', (7 + (i % 2) * 0.7) * T, (27 + (i >> 1) * 0.7) * T); u.dep = u.depGoal = 1; } for (let i = 0; i < n; i++) window.__amove(window.__addUnit(1, type, 16 * T, (28 + i * k) * T), 8 * T, 30 * T);
+      for (let i = 0; i < 30 * 90 && G.ents.some(e => e.team === 0) && G.ents.some(e => e.team === 1); i++) cf.step(); out.push(G.ents.filter(e => e.team === 0).length + ':' + G.ents.filter(e => e.team === 1).length); } return out.join(' '); };
+    res.braceVsTanks = '16 deployed riflemen vs 2 tanks (same cost): ' + vs(2, 'tank', 1.5);
+    res.braceVsRifles = '16 deployed vs 24 riflemen: ' + vs(24, 'rifle', 0.2);
+    // 6. a harvester backs in and dumps its load; a building sells while it folds up
+    G = fresh(); window.__addBuilding(0, 'refinery', 14, 24); const hv = window.__addUnit(0, 'harv', 15.5 * T, 28 * T); hv.carry = 800; hv.order = { type: 'harvest' }; hv.hs = 'ret';
+    const c0 = G.teams[0].credits; let th = 0, tip = 0; while (hv.carry > 0 && th < 30 * 20) { cf.step(); th++; tip = Math.max(tip, hv.tip || 0); }
+    res.dump = `unloaded $${G.teams[0].credits - c0 | 0} in ${(th / 30).toFixed(1)}s, bed tipped to ${(tip * 100) | 0}%`;
     return res;
   });
   console.log(out);

@@ -187,7 +187,7 @@ body.compact #selInfo { bottom: 60px; }
   </div>
   <div class="row"><button class="big" id="startBtn">开始作战</button></div>
   <div class="help">
-    <div><b>选部队：</b>点一下单位；双击或长按单位选同类；按住地面不放，等圆圈出现后拖动就是框选</div><div><b>展开：</b>双击基地车，或选中后点「展开」</div>
+    <div><b>选部队：</b>点一下单位；长按单位选同类（坦克、火箭兵双击也行）；按住地面不放，等圆圈出现后拖动就是框选</div><div><b>展开：</b>双击基地车或步枪兵，或选中后点「展开」。步枪兵展开后射程更远、更耐打，但不能移动</div>
     <div><b>下命令：</b>选中后点地面移动，点敌人攻击，点矿区采矿</div>
     <div><b>看地图：</b>单指拖动平移（可以甩），双指缩放，点右侧小地图跳转</div>
     <div><b>造东西：</b>点右侧图标开始建造，完成后再点一下放到地图上；长按图标取消。点自己的建筑可以维修或出售</div>
@@ -236,7 +236,8 @@ const BDEF = {
   turret:   { name: '哨戒炮',   w: 1, h: 1, hp: 800,  power: -20, cost: 600,  time: 9,  sight: 8, H: 15, req: ['barracks'], weapon: 'turretgun', range: 7.5 },
 };
 const UDEF = {
-  rifle:  { name: '步枪兵',   cat: 'inf', from: 'barracks', cost: 100,  time: 3.5, hp: 125, armor: 'inf',   speed: 34, r: 5,  range: 4.5, sight: 6, weapon: 'rifle' },
+  rifle:  { name: '步枪兵',   cat: 'inf', from: 'barracks', cost: 100,  time: 3.5, hp: 125, armor: 'inf',   speed: 34, r: 5,  range: 4.5, sight: 6, weapon: 'rifle',
+            stance: { weapon: 'braced', range: 6, taken: 0.75, time: 0.75 } },   // deployed in place: kneels behind a folding shield
   rocket: { name: '火箭兵',   cat: 'inf', from: 'barracks', cost: 300,  time: 6.5, hp: 100, armor: 'inf',   speed: 28, r: 5,  range: 6,   sight: 7, weapon: 'rocket' },
   tank:   { name: '主战坦克', cat: 'veh', from: 'factory',  cost: 800,  time: 11,  hp: 520, armor: 'heavy', speed: 52, r: 11, range: 5.5, sight: 7, weapon: 'cannon', turn: 3.2 },
   mcv:    { name: '基地车',   deploys: true, cat: 'veh', from: 'factory',  cost: 3000, time: 25,  hp: 1000, armor: 'heavy', speed: 36, r: 15, range: 0, sight: 6, turn: 2 },
@@ -245,6 +246,7 @@ const UDEF = {
 // vs = damage multiplier against [infantry, heavy armor, buildings]
 const WDEF = {
   rifle:     { dmg: 15, rof: 0.8, kind: 'bullet', vs: [1, 0.12, 0.25], snd: 'rifle' },
+  braced:    { dmg: 15, rof: 0.6,  kind: 'bullet', vs: [1, 0.09, 0.3], snd: 'rifle' },
   rocket:    { dmg: 60, rof: 2.3, kind: 'rocket', speed: 230, vs: [0.25, 1.1, 0.55], snd: 'rocket', splash: 10 },
   cannon:    { dmg: 64, rof: 2.0, kind: 'shell', speed: 420, vs: [0.85, 1, 0.85], snd: 'cannon', splash: 11 },
   turretgun: { dmg: 56, rof: 1.5, kind: 'shell', speed: 480, vs: [0.8, 1, 0.5], snd: 'cannon', splash: 12 },
@@ -263,7 +265,7 @@ const DIFF = [
   // turrets: most sentry guns it builds; repair: it repairs buildings while it has more than this much money (0 = never)
   { name: '简单', firstAttack: 360, wave: 4, waveGrow: 1, waveMax: 8,  gap: 150, keep: 2,  prod: 0.55, startCredits: 5000, expand: false, turrets: 2, repair: 0 },
   { name: '普通', firstAttack: 270, wave: 6, waveGrow: 2, waveMax: 12, gap: 110, keep: 4,  prod: 0.75, startCredits: 5000, expand: false, turrets: 3, repair: 2000 },
-  { name: '困难', firstAttack: 180, wave: 8, waveGrow: 2, waveMax: 18, gap: 85,  keep: 4,  prod: 0.88, startCredits: 6000, expand: true,  turrets: 4, repair: 1500 },
+  { name: '困难', firstAttack: 180, wave: 8, waveGrow: 2, waveMax: 16, gap: 90,  keep: 3,  prod: 0.8,  startCredits: 6000, expand: true,  turrets: 3, repair: 2000, brace: false },
 ];
 // a stand-in for a reasonable human player in tests: builds like the AI, attacks every 75 s with everything it has
 const PLAYER_PROXY = { firstAttack: 330, wave: 8, waveGrow: 3, waveMax: 99, gap: 75, keep: 99, prod: 1, expand: true, turrets: 4, repair: 800, all: true };
@@ -877,11 +879,17 @@ function step() {
   G.endT -= dt; if (G.endT <= 0) { G.endT = 1; checkEnd(); }
 }
 
+const BUILD_T = 2, SELL_T = 1.4;
+function buildDust(b, a, c) {
+  if (rnd() < 0.35 && c < 0.8) puff(b.x + (rnd() < .5 ? -1 : 1) * b.w * T * 0.45, b.y + (rnd() - .5) * b.h * T * 0.9, false, 1);
+  if (seen(b)) for (const s of [0.18, 0.45, 0.7]) if (a < s && c >= s) sfx('clank', b.x, b.y);
+}
 function stepBuilding(b, dt) {
-  if (b.selling) { b.bu -= dt / 0.9; if (b.bu <= 0) finishSell(b); return; }
+  if (b.selling) { const p0 = b.bu; b.bu -= dt / SELL_T; buildDust(b, b.bu, p0); if (b.bu <= 0) finishSell(b); return; }
   if (b.unfold !== undefined) { const p0 = b.unfold; b.unfold += dt / UNFOLD_T; deployDust(b, p0, b.unfold); if (b.unfold >= 1) delete b.unfold; return; }
   if (b.pack !== undefined) { const p0 = 1 - b.pack; b.pack += dt / PACK_T; deployDust(b, 1 - b.pack, p0); if (b.pack >= 1) finishPack(b); return; }
-  if (b.bu < 1) b.bu = Math.min(1, b.bu + dt / 1.1);
+  if (b.rec > 0) b.rec -= dt * 3.5;
+  if (b.bu < 1) { const p0 = b.bu; b.bu = Math.min(1, b.bu + dt / BUILD_T); buildDust(b, p0, b.bu); }
   stepRepair(b, dt);
   const tm = G.teams[b.team];
   if (b.hp < b.maxhp * 0.5) {
@@ -912,8 +920,15 @@ function stepUnit(u, dt) {
   const o = u.order;
   let moving = false;
 
+  if (u.rec > 0) u.rec -= dt * 3.5;
+  if (u.type === 'harv') u.tip = clamp((u.tip || 0) + (o.type === 'harvest' && u.hs === 'unload' && Math.abs(angDiff(u.dir, Math.PI / 2)) < 0.1 ? dt : -dt) * 2.4, 0, 1);
   if (u.type === 'harv') { moving = stepHarvester(u, dt); trackStuck(u, dt, moving); return; }
   if (o.type === 'deploy') { moving = stepDeploy(u, dt); trackStuck(u, dt, moving); return; }
+  if (d.stance) {
+    if (stepStance(u, dt)) return;
+    // hard AI: riflemen brace as soon as they have infantry or a building in reach
+    if (G.teams[u.team].ai && aiCfg(G.teams[u.team]).brace && alive(u.target) && !isCrusher(u.target) && distTo(u, u.target) < d.range * T && o.type !== 'move') { u.depGoal = 1; u.quietT = 0; return; }
+  }
 
   if (o.type === 'attack') {
     if (G.teams[u.team].ai && !isThreat(o.target) && (u.scanT -= dt) <= 0) { u.scanT = 0.5; const t2 = findEnemy(u, (d.sight + RANK[u.rank || 0].sight) * T, true); if (t2) u.order = { type: 'attack', target: t2 }; }
@@ -951,6 +966,7 @@ function stepUnit(u, dt) {
   trackStuck(u, dt, moving);
 }
 function trackStuck(u, dt, moving) {
+  u.mv = moving;
   if (!moving) { u.stuckT = 0; u.lastX = u.x; u.lastY = u.y; return; }
   if (Math.hypot(u.x - u.lastX, u.y - u.lastY) > 6) { u.stuckT = 0; u.lastX = u.x; u.lastY = u.y; }
   else u.stuckT += dt;
@@ -962,6 +978,39 @@ function opportunistic(u, dt, w) {
   if (!u.target && u.scanT <= 0) { u.scanT = 0.35; u.target = findEnemy(u, d.range * T); }
   if (u.target) aimFire(u, dt, w);
   else u.tdir = turnTo(u.tdir, u.dir, 3 * dt);
+}
+// ---------- units that deploy where they stand (UDEF.stance). u.dep runs 0 -> 1; u.depGoal is where it's heading.
+const isBraced = u => u.dep >= 1;
+function setStance(u, on) {
+  if (!UDEF[u.type].stance || (u.depGoal || 0) === (on ? 1 : 0)) return;
+  u.depGoal = on ? 1 : 0; u.quietT = 0;
+  if (on) { u.order = { type: 'idle' }; u.target = null; }
+  if (u.team === 0 || seen(u)) sfx('brace', u.x, u.y);
+}
+// returns true while the unit is deployed or changing, so the normal movement code is skipped
+function stepStance(u, dt) {
+  const st = UDEF[u.type].stance, o = u.order;
+  if (!u.dep && !u.depGoal) return false;
+  u.mv = false; u.stuckT = 0;
+  // a move order, or an attack order on something out of reach, stands the unit up again
+  if (u.depGoal && (o.type === 'move' || (o.type === 'attack' && alive(o.target) && distTo(u, o.target) > st.range * T))) setStance(u, false);
+  const goal = u.depGoal || 0;
+  if (u.dep !== goal) {
+    u.dep = clamp((u.dep || 0) + Math.sign(goal - (u.dep || 0)) * dt / st.time, 0, 1);
+    return u.dep > 0 || goal > 0;
+  }
+  const w = WDEF[st.weapon];
+  if (o.type === 'attack') { if (alive(o.target)) u.target = o.target; else u.order = { type: 'idle' }; }
+  if (!alive(u.target) || distTo(u, u.target) > st.range * T) u.target = null;
+  u.scanT -= dt;
+  if (u.scanT <= 0 && (!u.target || (!isThreat(u.target) && u.order.type !== 'attack'))) { u.scanT = 0.3; u.target = findEnemy(u, st.range * T, !!u.target) || u.target; }
+  if (u.target) {
+    u.quietT = 0;
+    const want = Math.atan2(u.target.y - u.y, u.target.x - u.x);
+    u.dir = turnTo(u.dir, want, 6 * dt);
+    if (u.cool <= 0 && Math.abs(angDiff(u.dir, want)) < 0.2) { fire(u, u.target, w); u.cool = w.rof * RANK[u.rank || 0].rof; }
+  } else if (o.type === 'amove' && (u.quietT = (u.quietT || 0) + dt) > 1.5) setStance(u, false);   // AI: move on once it's quiet
+  return true;
 }
 // close in on u.target and shoot. returns true if moving
 function engage(u, dt, auto) {
@@ -1032,6 +1081,7 @@ function moveToward(u, gx, gy, dt) {
   u.walk += stepL;
 }
 function tryMove(u, mx, my) {
+  if (u.dep > 0) return false;   // deployed units hold their ground
   const nx = u.x + mx, ny = u.y + my;
   if (isWalk(tileOf(nx, ny))) { u.x = nx; u.y = ny; return true; }
   if (isWalk(tileOf(nx, u.y))) { u.x = nx; return true; }
@@ -1139,10 +1189,13 @@ function stepHarvester(u, dt) {
       return r === 'moving';
     }
     case 'unload': {
-      u.dir = turnTo(u.dir, -Math.PI / 2, 3 * dt);
+      // back up to the refinery, tip the bed, pour
+      u.dir = turnTo(u.dir, Math.PI / 2, 4.5 * dt);
+      if ((u.tip || 0) < 0.6) return false;
       u.mineT -= dt; if (u.mineT > 0) return false;
       u.mineT = 0.08;
-      const give = Math.min(u.carry, 40); u.carry -= give; tm.credits += give; tm.mined += give;
+      for (let k = 0; k < 2; k++) G.fx.push({ k: 'spark', x: u.x + (rnd() - .5) * 10, y: u.y - 14, z: 9, vx: (rnd() - .5) * 14, vy: -16 - rnd() * 14, vz: 10 + rnd() * 20, t: 0, life: 0.4, c: rnd() < .5 ? '#ffd34d' : '#c9951f' });
+      const give = Math.min(u.carry, 80); u.carry -= give; tm.credits += give; tm.mined += give;
       if (u.carry <= 0) { u.hs = 'seek'; }
       return false;
     }
@@ -1155,7 +1208,7 @@ function fire(src, t, w) {
   const fa = src.kind === 'u' && UDEF[src.type].cat === 'inf' ? src.dir : src.tdir, fd = src.kind === 'b' ? 22 : src.type === 'tank' ? 20 : 9;
   const mx = src.x + Math.cos(fa) * fd, my = src.y + Math.sin(fa) * fd, mz = src.kind === 'b' ? 12 : src.type === 'tank' ? 10.5 : 9;
   const tz = t.kind === 'b' ? 10 : (UH[t.type] || 10) * 0.5;
-  src.fireT = 0.08;
+  src.fireT = 0.08; src.rec = 1;
   if (seen(src) || seen(t)) sfx(w.snd, mx, my);
   if (w.kind === 'bullet') {
     G.fx.push({ k: 'tracer', x: mx, y: my, z: mz, x2: t.x + (rnd() - .5) * 6, y2: t.y + (rnd() - .5) * 6, z2: tz, t: 0, life: 0.07 });
@@ -1190,7 +1243,7 @@ function stepProjectiles(dt) {
 function damage(e, dmg, w, src) {
   if (e.hp <= 0) return;
   const arm = e.kind === 'b' ? 2 : ARM[UDEF[e.type].armor];
-  e.hp -= dmg * w.vs[arm] * (e.kind === 'u' ? RANK[e.rank || 0].taken : 1);
+  e.hp -= dmg * w.vs[arm] * (e.kind === 'u' ? RANK[e.rank || 0].taken * (isBraced(e) ? UDEF[e.type].stance.taken : 1) : 1);
   e.dmgT = 0.15;
   if (e.team === 0 && e.kind === 'b' && G.t - G.teams[0].lastWarn > 20) { G.teams[0].lastWarn = G.t; say('我方基地遭到攻击', true); sfx('alert'); }
   if (e.kind === 'u' && UDEF[e.type].weapon && alive(src) && src.team !== e.team) retaliate(e, src);
@@ -1207,6 +1260,7 @@ function retaliate(u, src) {
   if (ot === 'move' || ot === 'deploy') return;
   if (ot === 'attack' && !tm.ai) return;
   if (G.t < (u.retT || 0)) return;
+  if (u.dep > 0 && distTo(u, src) > UDEF[u.type].stance.range * T) return;
   const cur = u.target;
   if (alive(cur) && isThreat(cur) && distTo(u, cur) <= UDEF[u.type].range * T) return;
   u.target = src; u.retT = G.t + 1.5;
@@ -1583,6 +1637,7 @@ const M = {
   hazY: mat('#d9a324', { spec: .2 }), hazK: mat('#26231d'), olive: mat('#6c7752', { spec: .08 }), oliveL: mat('#7f8a5c', { spec: .08 }),
   sand: mat('#a38d62', { spec: .02, nz: .12 }), tower: mat('#c7cac2', { spec: .08, nz: .04 }), dark: mat('#1d2124', { spec: .05 }),
   silo: mat('#b5babd', { spec: .55 }),
+  skin: mat('#d9ab7e', { spec: .05 }), pants: mat('#3b4433', { spec: .04 }), helmet: mat('#4d5a3c', { spec: .15 }), ore: mat('#e7b62f', { spec: .4, nz: .16 }),
 };
 class VModel {
   constructor(x0, y0, z0, x1, y1, z1) { this.x0 = x0; this.y0 = y0; this.z0 = z0; this.w = x1 - x0; this.d = y1 - y0; this.h = z1 - z0; this.v = new Uint8Array(this.w * this.d * this.h); }
@@ -1637,6 +1692,7 @@ function renderVox(m, ang, team, shadow = true) {
   const s = surfaceOf(m), n = s.length / 8, co = Math.cos(ang), si = Math.sin(ang);
   const shx = -LV[0] / LV[2], shy = -LV[1] / LV[2];
   const tm = [null, hexRGB(TEAM[team].main), hexRGB(TEAM[team].dark)];
+  if (!n) { const e = document.createElement('canvas'); e.width = e.height = 1; return { cv: e, ox: 0, oy: 0 }; }   // first frame of an animation can be empty
   const rx = new Float32Array(n), ry = new Float32Array(n);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (let i = 0; i < n; i++) {
@@ -1701,7 +1757,7 @@ function bldSpr(name, team) {
   return s;
 }
 function drawSprite(c, s, wx, wy, wz, flash) {
-  const [sx, sy] = P(wx, wy, wz), w = s.cv.width / VS, h = s.cv.height / VS, x = sx - s.ox / VS, y = sy - s.oy / VS;
+  const k = (s.sc || 1) / VS, [sx, sy] = P(wx, wy, wz), w = s.cv.width * k, h = s.cv.height * k, x = sx - s.ox * k, y = sy - s.oy * k;
   c.drawImage(s.cv, x, y, w, h);
   if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.55; c.drawImage(s.cv, x, y, w, h); c.restore(); }
 }
@@ -1721,22 +1777,30 @@ const MODEL_FN = {
     m.box(10, -6, 5, 11, -4, 6, M.lamp); m.box(10, 4, 5, 11, 6, 6, M.lamp);
     return m;
   },
-  turret() {
+  turret(back = 0) {
     const m = new VModel(-9, -8, 8, 23, 8, 18);
     m.fill((x, y, z) => Math.hypot((x + 1.5) * 0.92, y) <= 6.3 - (z - 8) * 0.35, M.team, -9, -8, 8, 6, 8, 13);
     m.box(3, -3, 8, 6, 3, 12, M.teamD);
-    m.box(5, -1, 9, 19, 1, 11, M.steelD);
-    m.box(18, -2, 8, 21, 2, 12, M.steelD);
+    m.box(5, -1, 9, 19 - back, 1, 11, M.steelD);
+    m.box(18 - back, -2, 8, 21 - back, 2, 12, M.steelD);
     m.cyl(-3.5, -2.5, 1.6, 12, 14, M.teamD);
     m.box(-5, 3, 12, -4, 4, 18, M.dark);
     return m;
   },
-  harv() {
-    const m = new VModel(-15, -12, 0, 18, 12, 17);
+  harv(tip = 0, load = false) {
+    const m = new VModel(-24, -12, 0, 18, 12, tip ? 30 : 17);
     treads(m, -14, 14, -11, -6, 5); treads(m, -14, 14, 6, 11, 5);
     m.box(-13, -8, 4, 13, 8, 8, M.steelD);
-    m.fill((x, y, z) => x < -11 || x > 2 || y < -6 || y > 6 || z < 9, M.steel, -12, -7, 8, 3, 7, 15);
-    m.paint((x, y, z) => z > 12 && z < 14 && (x < -11 || x > 2 || y < -6 || y > 6), M.hazY);
+    // the bed, hinged at its rear edge (x -12, z 8); the tailgate is open while it's tipped
+    const ca = Math.cos(tip * 0.8), sa = Math.sin(tip * 0.8);
+    m.fill(() => true, (x, y, z) => {
+      const dx = x + 12, dz = z - 8, bx = dx * ca + dz * sa, bz = -dx * sa + dz * ca;
+      if (bx < 0 || bx >= 15 || bz < 0 || bz >= 7 || Math.abs(y) > 7) return m.get(Math.floor(x), Math.floor(y), Math.floor(z));
+      const wall = (bx < 1 && !tip) || bx > 14 || Math.abs(y) > 6;
+      if (wall) return bz > 4 && bz < 6 ? M.hazY : M.steel;
+      if (bz < 1) return M.steel;
+      return load && bz < 4.5 ? M.ore : m.get(Math.floor(x), Math.floor(y), Math.floor(z));
+    }, -24, -7, 0, 18, 7, 30);
     m.box(4, -7, 8, 13, 7, 16, M.team);
     m.box(12, -5, 11, 13, 5, 15, M.glass);
     m.box(6, -7, 12, 11, -6, 15, M.glass); m.box(6, 6, 12, 11, 7, 15, M.glass);
@@ -1833,14 +1897,105 @@ const MODEL_FN = {
     m.fill(octPred(16, 16, 10), M.teamD, 0, 0, 6, 32, 32, 8);
     return m;
   },
-  gun() {
+  gun(back = 0) {
     const m = new VModel(-8, -7, 8, 22, 7, 18);
     m.fill((x, y, z) => !(x > 4 && z > 14 - (x - 4) * 0.8), M.team, -7, -6, 8, 7, 6, 15);
-    m.box(4, -4, 10, 21, -2, 12, M.steelD); m.box(4, 2, 10, 21, 4, 12, M.steelD);
+    m.box(4, -4, 10, 21 - back, -2, 12, M.steelD); m.box(4, 2, 10, 21 - back, 4, 12, M.steelD);
     m.box(-4, -2, 15, 0, 2, 17, M.steelD);
     return m;
   },
 };
+// animation frames of the vehicle models: barrel recoil, tipping bed (e = empty, o = with ore)
+for (let k = 1; k <= 3; k++) { MODEL_FN['turretR' + k] = () => MODEL_FN.turret(k * 1.7); MODEL_FN['gunR' + k] = () => MODEL_FN.gun(k * 1.7); }
+const TIP_FRAMES = 6;
+for (let k = 1; k <= TIP_FRAMES; k++) { MODEL_FN['harvT' + k + 'e'] = () => MODEL_FN.harv(k / TIP_FRAMES); MODEL_FN['harvT' + k + 'o'] = () => MODEL_FN.harv(k / TIP_FRAMES, true); }
+const recoil = (name, e) => e.rec > 0 ? name + 'R' + clamp(Math.ceil(e.rec * 3), 1, 3) : name;
+
+// ---------- infantry: modelled at about twice the resolution of the vehicles (INF_SC world px per voxel)
+// ph: walk phase 0-3 (0 also stands). dep: 0 standing ... 1 kneeling behind an unfolded ballistic shield (riflemen)
+const INF_SC = 0.56, INF_DIRS = 16, DEP_FRAMES = 10;
+function infModel(type, ph, dep) {
+  const m = new VModel(-14, -17, 0, 27, 17, 34);
+  const kn = easeOut(ramp(dep, 0, 0.5)), leg = 12 - 7 * kn, sw = [0, 5, 0, -5][ph], z = leg;
+  // legs: striding when walking; kneeling puts one foot forward and the other knee on the ground
+  const lx = sw + 4 * kn, rx = -sw - 3 * kn;
+  m.box(lx - 2, -4, 0, lx + 2, -1, leg, M.pants); m.box(rx - 2, 1, 0, rx + 2, 4, leg, M.pants);
+  if (kn > 0.3) m.box(rx - 2 - 6 * kn, 1, 0, rx + 1, 4, 3, M.pants);
+  m.box(lx - 2, -4, 0, lx + 3, -1, 2, M.dark); if (kn < 0.3) m.box(rx - 2, 1, 0, rx + 3, 4, 2, M.dark);
+  // torso, belt, arms
+  m.box(-3, -5, z, 3, 5, z + 11, M.team); m.box(-3, -5, z, 3, 5, z + 2, M.teamD);
+  m.box(-1, -7, z + 6, 6, -5, z + 9, M.team); m.box(-1, 5, z + 6, 7, 7, z + 9, M.team);
+  m.box(6, -6, z + 6, 8, -1, z + 9, M.skin);
+  // head and helmet
+  m.fill((x, y, zz) => Math.hypot(x - .5, y, zz - (z + 14)) < 3.5, M.skin, -5, -5, Math.floor(z) + 9, 6, 6, Math.floor(z) + 20);
+  m.fill((x, y, zz) => zz > z + 14.2 && Math.hypot(x, y, (zz - (z + 14)) * 1.05) < 4.6, M.helmet, -6, -6, Math.floor(z) + 9, 6, 6, Math.floor(z) + 20);
+  if (type === 'rocket') {
+    m.box(-6, -3, z + 3, -3, 3, z + 9, M.olive);
+    m.fill((x, y, zz) => Math.hypot(y - 5.5, zz - (z + 12)) < 2.4, x => x > 11 ? M.team : x < -9 ? M.dark : M.olive, -11, 2, Math.floor(z) + 8, 14, 9, Math.floor(z) + 16);
+    return m;
+  }
+  // rifle: slides forward onto the shield and grows a long barrel
+  const gy = lerp(3, 0, kn), out = easeOut(ramp(dep, 0.6, 1));
+  m.box(1, gy - 1, z + 6, 11 + 2 * kn, gy + 1, z + 8.4, M.dark); m.box(11, gy - .5, z + 7, 14 + 8 * out, gy + .5, z + 8, M.steelD);
+  // the shield: carried folded on the back, set down in front, then its wings swing out
+  const up = easeOut(ramp(dep, 0.25, 0.6)), wing = 8 * easeOut(ramp(dep, 0.55, 1));
+  if (up <= 0) { m.box(-6, -4, z + 1, -3, 4, z + 10, M.steelL); m.box(-6, -4, z + 5, -5, 4, z + 7, M.team); return m; }
+  const h = 15 * up, plate = (x, y, zz) => zz > h - 2 ? M.steelL : zz > h - 7 && zz < h - 4 ? M.team : M.steel;
+  m.fill((x, y, zz) => !(Math.abs(y) < 1.6 && zz > z + 5 && zz < z + 10), plate, 14, -6, 0, 16, 6, Math.round(h));
+  for (let k = 0; k < wing; k++) for (const sd of [-1, 1]) { const y = sd > 0 ? 6 + k : -7 - k, x = Math.round(14 - k * 0.75); m.fill(() => true, plate, x, y, 0, x + 2, y + 1, Math.round(h - 1)); }
+  if (out > 0.5) m.box(4, 1, z + 2, 9, 5, z + 6, M.olive);   // ammunition box
+  return m;
+}
+function infSpr(type, team, ang, ph, dep) {
+  const di = ((Math.round(ang / (Math.PI * 2) * INF_DIRS) % INF_DIRS) + INF_DIRS) % INF_DIRS, f = Math.round((dep || 0) * DEP_FRAMES);
+  const name = type + (f ? 'D' + f : 'W' + ph), key = 'I' + name + team + ':' + di;
+  let s = SPR.get(key);
+  if (!s) {
+    const m = MODELS[name] || (MODELS[name] = infModel(type, f ? 0 : ph, f / DEP_FRAMES));
+    s = renderVox(m, di / INF_DIRS * Math.PI * 2, team); s.sc = INF_SC; SPR.set(key, s);
+  }
+  return s;
+}
+
+// ---------- buildings going up: the pad spreads, then each part telescopes out of the one below. Selling plays it backwards.
+// parts: [which voxels, start, end]; a rising part never overwrites what is already there, so it emerges from inside
+const BUILD_FRAMES = 18;
+const BUILD_PARTS = {
+  power: [[(x, y, z) => z < 9, .15, .45], [(x, y) => x + y < 64, .4, .82], [() => true, .58, 1]],
+  refinery: [[(x, y, z) => x < 58 && z < 15, .15, .45], [(x, y, z) => x < 58 && z < 21, .4, .62], [x => x < 58, .58, .75], [(x, y) => y < 30, .5, .85], [() => true, .66, 1]],
+  barracks: [[(x, y, z) => y < 59 && z < 10, .15, .5], [(x, y, z) => z >= 10, .45, .85], [() => true, .8, 1]],
+  factory: [[(x, y, z) => z < 24, .15, .5], ...[0, 1, 2, 3].map(k => [(x, y, z) => z < 27 && x < 24 + k * 18 && !(Math.hypot(x - 82, y - 14) < 3.2), .45 + k * .07, .62 + k * .07]), [() => true, .7, 1]],
+  turret: [[(x, y, z) => z < 6, .15, .5], [(x, y, z) => z < 8 && Math.hypot(x - 16, y - 16) < 11, .4, .65], [() => true, .55, 1]],
+};
+function turretModel(team) {
+  // base plus gun, turned the way a new sentry gun faces
+  const b = model('turretBase'), g = model('gun'), m = new VModel(-8, -8, 0, 40, 40, 18), a = team ? 2.3 : -0.8, co = Math.cos(a), si = Math.sin(a);
+  m.fill(() => true, (x, y, z) => {
+    const c = b.get(Math.floor(x), Math.floor(y), Math.floor(z)); if (c) return c;
+    const dx = x - 16, dy = y - 16; return g.get(Math.floor(dx * co + dy * si), Math.floor(-dx * si + dy * co), Math.floor(z));
+  }, -8, -8, 0, 40, 40, 18);
+  return m;
+}
+function buildFrame(type, p, team) {
+  const src = type === 'turret' ? turretModel(team) : model(type), m = new VModel(src.x0, src.y0, 0, src.x0 + src.w, src.y0 + src.d, src.h);
+  const d = BDEF[type], cx = d.w * T / 2, cy = d.h * T / 2, pad = easeOut(ramp(p, 0, 0.25)), parts = BUILD_PARTS[type];
+  const off = parts.map(q => Math.round((1 - easeOut(ramp(p, q[1], q[2]))) * src.h));
+  const started = parts.map(q => p > q[1]);
+  const byPart = parts.map(() => []);
+  for (let z = 0; z < src.h; z++) for (let y = 0; y < src.d; y++) for (let x = 0; x < src.w; x++) {
+    const c = src.v[(z * src.d + y) * src.w + x]; if (!c) continue;
+    const X = x + src.x0, Y = y + src.y0;
+    if (z === 0 && type !== 'turret') { if (Math.abs(X + .5 - cx) <= cx * pad && Math.abs(Y + .5 - cy) <= cy * pad) m.v[m.idx(X, Y, 0)] = c; continue; }
+    const k = parts.findIndex(q => q[0](X + .5, Y + .5, z + .5)); if (started[k]) byPart[k].push(X, Y, z, c);
+  }
+  byPart.forEach((l, k) => { for (let i = 0; i < l.length; i += 4) { const z = l[i + 2] - off[k]; if (z < 0) continue; const id = m.idx(l[i], l[i + 1], z); if (!m.v[id]) m.v[id] = l[i + 3]; } });
+  return m;
+}
+function buildSpr(type, team, p) {
+  const f = Math.round(clamp(p, 0, 1) * BUILD_FRAMES), key = 'C' + type + team + ':' + f; let s = SPR.get(key);
+  if (!s) { s = renderVox(buildFrame(type, f / BUILD_FRAMES, team), 0, team); SPR.set(key, s); }
+  return s;
+}
 
 // ---------- frame
 function render() {
@@ -1877,8 +2032,6 @@ function render() {
 
   // ore crystals
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { const i = y * MW + x; if (ore[i] && expl[i]) drawOre(x, y, ore[i]); }
-  // unit shadows
-  for (const e of G.ents) if (e.kind === 'u' && UDEF[e.type].cat === 'inf' && seen(e)) { const [sx, sy] = P(e.x, e.y); if (onScreenI(sx, sy)) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(sx + 2, sy + 1, e.r * 1.5, e.r * 0.8, 0, 0, 7); ctx.fill(); } }
   // upright things, back to front
   const list = [];
   for (const p of props) { if (p.x < tx0 * T - T || p.x > (tx1 + 1) * T || p.y < ty0 * T - T || p.y > (ty1 + 1) * T || !expl[tileOf(p.x, p.y)]) continue; const [ix, iy] = P(p.x, p.y); if (onScreenI(ix, iy)) list.push(p); }
@@ -1978,11 +2131,12 @@ function drawUnit(c, u, tc) {
   const team = u.team || 0;
   if (u.type === 'tank') {
     drawSprite(c, unitSpr('tank', team, a), x, y, 0, fl);
-    drawSprite(c, unitSpr('turret', team, u.tdir), x, y, 0, fl);
+    drawSprite(c, unitSpr(recoil('turret', u), team, u.tdir), x, y, 0, fl);
     if (u.fireT > 0) { const t = u.tdir, [fx, fy] = P(x + Math.cos(t) * 22, y + Math.sin(t) * 22, 10); c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(fx, fy, 3.5, 0, 7); c.fill(); }
   } else if (u.type === 'harv') {
-    drawSprite(c, unitSpr('harv', team, a), x, y, 0, fl);
-    if (u.carry > 0) {
+    const tf = Math.round((u.tip || 0) * TIP_FRAMES);
+    drawSprite(c, unitSpr(tf ? 'harvT' + tf + (u.carry > HARV_CAP * 0.25 ? 'o' : 'e') : 'harv', team, a), x, y, 0, fl);
+    if (u.carry > 0 && !tf) {
       const f = Math.sqrt(u.carry / HARV_CAP), [gx, gy] = P(x - Math.cos(a) * 4.5, y - Math.sin(a) * 4.5, 13 + f * 2);
       c.fillStyle = '#c9951f'; c.beginPath(); c.ellipse(gx, gy, 9 * f + 1, 4.5 * f + 1, 0, 0, 7); c.fill();
       c.fillStyle = '#f2c63a'; c.beginPath(); c.ellipse(gx - 1, gy - 1, 6 * f + .5, 3 * f + .5, 0, 0, 7); c.fill();
@@ -1991,23 +2145,9 @@ function drawUnit(c, u, tc) {
   } else if (u.type === 'mcv') {
     drawSprite(c, unitSpr('mcv', team, a), x, y, 0, fl);
   } else {
-    // infantry: small upright figure
-    const [sx, sy] = P(x, y);
-    const vx = Math.cos(a) - Math.sin(a), vy = (Math.cos(a) + Math.sin(a)) / 2, vl = Math.hypot(vx, vy) || 1, fx = vx / vl, fy = vy / vl;
-    const ph = Math.sin(u.walk * 0.45) * 1.8;
-    c.fillStyle = '#2c3326'; c.fillRect(sx - 2.4, sy - 6 + Math.max(0, ph), 2, 6 - Math.max(0, ph)); c.fillRect(sx + 0.4, sy - 6 + Math.max(0, -ph), 2, 6 - Math.max(0, -ph));
-    const gunBack = fy < 0;
-    const gun = () => {
-      if (u.type === 'rocket') line3(c, [sx - fx * 4, sy - 11 - fy * 4], [sx + fx * 9, sy - 11 + fy * 5], '#5b6340', 3.2);
-      else line3(c, [sx + fx * 1, sy - 8], [sx + fx * 9, sy - 8 + fy * 4], '#1c1f21', 1.6);
-    };
-    if (gunBack) gun();
-    c.fillStyle = fl ? '#fff' : tc.main; roundRect(c, sx - 3, sy - 12, 6, 7, 2); c.fill();
-    c.fillStyle = tc.dark; c.fillRect(sx - 3, sy - 7, 6, 1.5);
-    c.fillStyle = '#d7aa7d'; c.beginPath(); c.arc(sx + fx * 0.6, sy - 14, 2.4, 0, 7); c.fill();
-    c.fillStyle = '#3f4c33'; c.beginPath(); c.arc(sx, sy - 14.6, 2.6, Math.PI, Math.PI * 2); c.fill();
-    if (!gunBack) gun();
-    if (u.fireT > 0) { c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(sx + fx * 11, (u.type === 'rocket' ? sy - 11 : sy - 8) + fy * 5, 2.2, 0, 7); c.fill(); }
+    const ph = u.mv ? (u.walk / 4.5 | 0) % 4 : 0;
+    drawSprite(c, infSpr(u.type, team, a, ph, u.dep), x, y, 0, fl);
+    if (u.fireT > 0) { const L = u.dep > 0 ? 13 : u.type === 'rocket' ? 8 : 9, [fx, fy] = P(x + Math.cos(a) * L, y + Math.sin(a) * L, u.dep > 0 ? 7 : 11); c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(fx, fy, 2.4, 0, 7); c.fill(); }
   }
 }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -2084,8 +2224,9 @@ function drawBuilding(c, b, tc, ghost) {
   const team = b.team || 0, fl = !ghost && b.dmgT > 0.08, t = G ? G.t : 0;
   c.save();
   if (!ghost && b.bu < 1) {
-    const top = P(x0, y0, 70)[1], bot = P(x1, y1)[1] + 2, cut = bot - (bot - top) * b.bu;
-    c.beginPath(); c.rect(P(x0, y1)[0] - 20, cut, (x1 - x0) + (y1 - y0) + 120, bot - cut + 30); c.clip();
+    c.restore();
+    if (b.type === 'hq') drawUnfold(c, b, b.bu); else drawSprite(c, buildSpr(b.type, team, b.bu), x0, y0, 0, fl);
+    return;
   }
   drawSprite(c, bldSpr(b.type === 'turret' ? 'turretBase' : b.type, team), x0, y0, 0, fl);
   switch (b.type) {
@@ -2117,7 +2258,7 @@ function drawBuilding(c, b, tc, ghost) {
     }
     case 'turret': {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      drawSprite(c, unitSpr('gun', team, b.tdir), cx, cy, 0, fl);
+      drawSprite(c, unitSpr(recoil('gun', b), team, b.tdir), cx, cy, 0, fl);
       if (b.fireT > 0) { const a = b.tdir, fp = P(cx + Math.cos(a) * 23, cy + Math.sin(a) * 23, 11); c.fillStyle = '#fff2b0'; c.beginPath(); c.arc(fp[0], fp[1], 4, 0, 7); c.fill(); b.fireT -= 1 / 60; }
       break;
     }
@@ -2429,8 +2570,8 @@ function tap(sx, sy, button) {
   if (own) {
     const now = performance.now();
     if (own.kind === 'u') {
-      if (lastTap && lastTap.id === own.id && now - lastTap.t < 380 && UDEF[own.type].deploys) {
-        selectOnly([own]); deploy(own); lastTap = null; return;
+      if (lastTap && lastTap.id === own.id && now - lastTap.t < 380 && (UDEF[own.type].deploys || UDEF[own.type].stance)) {
+        selectOnly([own]); if (UDEF[own.type].stance) setStance(own, !own.depGoal); else deploy(own); lastTap = null; refreshSelUI(); return;
       } else if (lastTap && lastTap.id === own.id && now - lastTap.t < 380) {
         selectOnly(G.ents.filter(e => e.team === 0 && e.type === own.type && e.kind === 'u' && onScreen(e)));
       } else selectOnly([own]);
@@ -2472,7 +2613,11 @@ function selectOnly(list) { sel = new Set(list); selB = null; refreshSelUI(); }
 function deselect() { sel.clear(); selB = null; refreshSelUI(); }
 const selInfo = document.getElementById('selInfo'), desBtn = document.getElementById('desBtn'), deployBtn = document.getElementById('deployBtn');
 const actBar = document.getElementById('actBar'), stopBtn = document.getElementById('stopBtn'), repairBtn = document.getElementById('repairBtn'), sellBtn = document.getElementById('sellBtn');
-deployBtn.addEventListener('click', () => { const u = [...sel][0]; if (u && u.type === 'mcv') deploy(u); });
+deployBtn.addEventListener('click', () => {
+  const st = [...sel].filter(u => UDEF[u.type].stance);
+  if (st.length) { const on = st.some(u => !u.depGoal); for (const u of st) setStance(u, on); refreshSelUI(); return; }
+  const u = [...sel][0]; if (u && u.type === 'mcv') deploy(u);
+});
 stopBtn.addEventListener('click', () => { for (const u of sel) { u.order = { type: 'idle' }; u.target = null; if (u.type === 'harv') { u.order = { type: 'harvest' }; u.hs = 'seek'; } } sfx('ack'); });
 repairBtn.addEventListener('click', () => { if (selB && selB.team === 0) { setRepair(selB, !selB.repairing); sfx('click'); refreshSelUI(); } });
 const packBtn = document.getElementById('packBtn');
@@ -2489,7 +2634,9 @@ function refreshSelUI() {
   const myB = selB && selB.team === 0 && !selB.selling && selB.unfold === undefined && selB.pack === undefined ? selB : null;
   packBtn.hidden = !(myB && myB.type === 'hq');
   actBar.hidden = !n && !selB;
-  deployBtn.hidden = !(n === 1 && [...sel][0].type === 'mcv' && [...sel][0].order.type !== 'deploy');
+  const st = [...sel].filter(u => UDEF[u.type].stance);
+  deployBtn.hidden = !st.length && !(n === 1 && [...sel][0].type === 'mcv' && [...sel][0].order.type !== 'deploy');
+  deployBtn.textContent = st.length && st.every(u => u.depGoal) ? '收起' : '展开';
   stopBtn.hidden = !n;
   repairBtn.hidden = sellBtn.hidden = !myB;
   if (myB) {
@@ -2719,6 +2866,7 @@ function sfx(name, x, y) {
     case 'unit': tone(0.08, 'triangle', 520, 520, 0.12); tone(0.1, 'triangle', 780, 780, 0.12, 0.08); break;
     case 'place': noise(0.25, 'lowpass', 500, 80, 0.6); tone(0.2, 'sine', 110, 50, 0.4); break;
     case 'deploy': for (let k = 0; k < 5; k++) { tone(0.09, 'square', 150 - k * 8, 110, 0.07, k * 0.24); } noise(0.5, 'lowpass', 600, 120, 0.3); break;
+    case 'brace': tone(0.05, 'square', 320, 180, 0.07); noise(0.09, 'bandpass', 2200, 1100, 0.2, 2); tone(0.06, 'square', 240, 140, 0.07, 0.3); noise(0.08, 'bandpass', 1500, 800, 0.01, 2); break;
     case 'clank': tone(0.07, 'square', 180, 120, 0.09); noise(0.12, 'bandpass', 1800, 700, 0.18, 3); tone(0.25, 'sawtooth', 70, 90, 0.05, 0.05); break;
     case 'squish': noise(0.16, 'lowpass', 500, 150, 0.45); tone(0.08, 'sine', 120, 60, 0.3); break;
     case 'promote': tone(0.1, 'triangle', 523, 523, 0.16); tone(0.1, 'triangle', 659, 659, 0.16, 0.1); tone(0.22, 'triangle', 784, 784, 0.18, 0.2); break;
@@ -2841,6 +2989,9 @@ window.__move = (u, x, y) => orderMove([u], x, y, 'move');
 window.__attack = (u, t) => orderAttack([u], t);
 window.__deploy = u => deploy(u);
 window.__pack = b => packUp(b);
+window.__stance = (u, on) => setStance(u, on);
+window.__build = (team, type, tx, ty) => { const b = addBuilding(team, type, tx, ty); recount(); return b; };
+window.__sell = b => sellBuilding(b);
 window.__kill = e => kill(e, null);
 window.__proxy = casual => { G.teams[0].ai_.cfg = casual ? CASUAL_PROXY : PLAYER_PROXY; };
 window.__addBuilding = (team, type, tx, ty) => { const b = addBuilding(team, type, tx, ty); b.bu = 1; recount(); return b; };
